@@ -5560,7 +5560,7 @@
     "placeholder_5554": "SparkFun Clock 5P49V60 Arduino Library",
     "placeholder_5555": "SparkFun Color LCD Shield",
     "placeholder_5556": "SparkFun Color Sensor OPT4048",
-    "placeholder_5557": "SparkFun DE2120 2D Barcode Reader",
+    "SparkFun_DE2120_Arduino_Library.h": "SparkFun DE2120 2D Barcode Reader",
     "placeholder_5558": "SparkFun DMX Shield Library",
     "placeholder_5559": "SparkFun Extensible Message Parser",
     "placeholder_5560": "SparkFun External EEPROM Arduino Library",

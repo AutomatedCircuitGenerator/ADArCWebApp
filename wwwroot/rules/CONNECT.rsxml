@@ -59,6 +59,7 @@
     <string>a4988_arduino.grxml</string>
     <string>nema17_arduino.grxml</string>
     <string>nema23_arduino.grxml</string>
+    <string>de2120_arduino.grxml</string>
   </ruleFileNames>
   <name>CONNECT</name>
   <TriggerRuleNum>0</TriggerRuleNum>

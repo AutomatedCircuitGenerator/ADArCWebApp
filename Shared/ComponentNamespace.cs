@@ -72,7 +72,8 @@ namespace ADArCWebApp.Shared
             { nameof(RazorThermistor), 54 },
             { nameof(RazorA4988), 55 },
             { nameof(RazorNEMA17), 56 },
-            { nameof(RazorNEMA23), 57 }
+            { nameof(RazorNEMA23), 57 },
+            { nameof(RazorDE2120), 58 }
         };
 
         /// <summary>
