@@ -66,7 +66,8 @@ namespace ADArCWebApp.Shared
             { nameof(RazorGPS), 48 },
             { nameof(RazorHCSR04), 49 },
             { nameof(RazorSGP40), 50 },
-            { nameof(RazorTMC2208), 51 }
+            { nameof(RazorTMC2208), 51 },
+            { nameof(RazorGP2Y0A), 52 }
         };
 
         /// <summary>
