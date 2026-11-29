@@ -1520,8 +1520,12 @@
     /// </summary>
     private void CanvasClick()
     {
-        Pages.Index.App!.SelectedComponent = -2;
-        CloseAllContextMenus();
+        // Clicks on a component or the breadboard bubble up here; only deselect on a real background click
+        if (!targetFound)
+        {
+            Pages.Index.App!.SelectedComponent = -2;
+            CloseAllContextMenus();
+        }
         targetFound = false;
     }
 
