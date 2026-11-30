@@ -659,16 +659,17 @@
                     ExecuteAction(new UserAction(comp.localId, comp.GlobalId, UserActionType.Add, new MouseEventArgs { ClientX = e.ClientX, ClientY = e.ClientY }));
                 }
             }
-
-
-            moverOffsetLeft = 0;
-            moverOffsetTop = 0;
-            targetCardComponentId = -1;
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            
+        }
+        finally
+        {
+            moverOffsetLeft = 0;
+            moverOffsetTop = 0;
+            targetCardComponentId = -1;
+            isVisible = "hidden";
         }
     }
 
@@ -995,7 +996,7 @@
             }
 
             //if arduino and data pin being connected, register to code.
-            if ((ha.IsArduino()) && System.Text.RegularExpressions.Regex.Match(aPinName, "d[0-9]{1,2}").Success)
+            if ((ha.IsArduino()) && System.Text.RegularExpressions.Regex.Match(aPinName, "^d[0-9]{1,2}$").Success)
             {
                 BuildCode.outputPins.Add(Convert.ToInt32(aPinName.Substring(1)));
             }

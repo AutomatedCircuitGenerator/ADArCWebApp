@@ -5,6 +5,7 @@
     <string>add_adxl345.grxml</string>
     <string>add_arcadePushButton.grxml</string>
     <string>add_arduinoMega.grxml</string>
+    <string>add_arduinoNano.grxml</string>
     <string>add_arduinoUnoRev3.grxml</string>
     <string>add_bno055.grxml</string>
     <string>add_dht22.grxml</string>
