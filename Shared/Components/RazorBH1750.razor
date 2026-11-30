@@ -1,6 +1,6 @@
 ﻿@inherits RazorComponent
 
-@attribute [Component("Ambient Light Sensor", "Input/Light Sensors", "bh1750", true, 0.7, 50, 50, "BH1750")]
+@attribute [Component("Ambient Light Sensor", "Input/Light Sensors", "bh1750", true, 1, 50, 50, "BH1750")]
 
 @attribute [ComponentCode(CodeType.Include, "#include <Arduino.h>\n#include <hp_BH1750.h>\t\t//  include the library")]
 @attribute [ComponentCode(CodeType.Global, "hp_BH1750 BH1750;       //  create the sensor")]
@@ -14,12 +14,12 @@
 @attribute [ComponentPin("SCL", "scl", 0, 0, 4)]
 @attribute [ComponentPin("SDA", "sda", 0, 0, 5)]
 
-@attribute [ComponentProperty("illuminance", 10, typeof(double))
+@attribute [ComponentProperty("illuminance", 10, typeof(int))]
 
 @code {
     [Parameter]
-    [ValueSetting("lux", 10, 1, 65535)]
-    public double illuminance { get; set; }
+    [ValueSetting("lux", 10, 0, 65535)]
+    public int illuminance { get; set; }
 }
 
 <?xml version='1.0' encoding='utf-8'?>
