@@ -1453,9 +1453,11 @@
 
     private void CheckForDualSoftwareSerialWarning()
     {
-        int swSerialCount = Comps.Values.Count(c => 
-            c.Data != null && 
-            c.Data.codeForGen != null && 
+        int swSerialCount = Comps.Values.Count(c =>
+            c.Data != null &&
+            c.Data.codeForGen != null &&
+            !(c.CompParams.TryGetValue("serialmode", out var modeParam) &&
+              string.Equals(modeParam?.GetValue()?.ToString(), "Hardware Serial", StringComparison.OrdinalIgnoreCase)) &&
             c.Data.codeForGen.Values.Any(v => v != null && v.Contains("SoftwareSerial"))
         );
         
