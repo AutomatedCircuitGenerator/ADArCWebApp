@@ -303,6 +303,11 @@
             var json = JsonSerializer.Serialize(individualData.CompParams, options);
             await individualData.Controller.InvokeVoidAsync("send", json);
         }
+
+        if (string.Equals(prop.Name, "serialMode", StringComparison.OrdinalIgnoreCase))
+        {
+            AppInterop.UpdateCodeWrapper();
+        }
     }
 
     /// <summary>
