@@ -1083,6 +1083,14 @@
     private void ComponentSelection(MouseEventArgs e, KeyValuePair<int, ComponentInstance> c)
     {
         CloseAllContextMenus(c.Value.localId);
+
+        // Right-click always selects the component so its context menu acts on it
+        if (e.Button == 2)
+        {
+            Pages.Index.App!.SelectedComponent = c.Key;
+            return;
+        }
+
         targetFound = true;
         if (Pages.Index.App!.SelectedComponent < 0) //no previous selection
         {
@@ -1139,8 +1147,12 @@
     /// </summary>
     private void CanvasClick()
     {
-        Pages.Index.App!.SelectedComponent = -2;
-        CloseAllContextMenus();
+        // Clicks on a component or the breadboard bubble up here; only deselect on a real background click
+        if (!targetFound)
+        {
+            Pages.Index.App!.SelectedComponent = -2;
+            CloseAllContextMenus();
+        }
         targetFound = false;
     }
 
