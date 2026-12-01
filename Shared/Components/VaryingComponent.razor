@@ -357,7 +357,8 @@
     /// </summary>
     private void RightClick(MouseEventArgs e)
     {
-        CanvasClick?.Invoke();
+        // Select this component (and close other menus) so menu actions like Delete act on it
+        handleClick.InvokeAsync(e);
         rightClickable = true;
         if (Transform != null)
         {
