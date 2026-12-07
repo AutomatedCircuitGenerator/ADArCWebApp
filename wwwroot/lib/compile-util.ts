@@ -88,8 +88,8 @@ export async function buildHex(source: string) {
             } catch {}
         }
     }
-    
-    const resp = await fetch(url + '/build', {
+    //http://localhost:5191
+    const resp = await fetch('http://localhost:5191/compiler', {
         method: 'POST',
         mode: 'cors',
         cache: 'no-cache',
@@ -100,6 +100,6 @@ export async function buildHex(source: string) {
             board: AVRRunner.getInstance().boardConstructor == ArduinoUno ? "" : "mega"
         })
     });
-
+    
     return (await resp.json()) as IHexiResult;
 }
