@@ -482,8 +482,29 @@
             return new WirePoint(p.x, p.y);
         }
 
+        bool IsHoleUnderDualColumnBody(string holeId)
+        {
+            if (holeId.Length < 2 || holeId.Contains('_', StringComparison.Ordinal)) return false;
+            char hCol = char.ToLowerInvariant(holeId[0]);
+            if (!int.TryParse(holeId.AsSpan(1), out int hRow)) return false;
+            foreach (var ci in comps.Values)
+            {
+                if (!ci.MountedOnBreadboard || ci.Data.BreadboardMountAttr == null) continue;
+                char c2 = ci.Data.BreadboardMountAttr.Col2;
+                if (c2 == '\0') continue;
+                int minR = ci.BreadboardStartRow;
+                int maxR = ci.BreadboardStartRow + Math.Max(1, ci.BreadboardRowSpan) - 1;
+                if (hRow < minR || hRow > maxR) continue;
+                char lo = (char)Math.Min(char.ToLowerInvariant(ci.BreadboardCol), char.ToLowerInvariant(c2));
+                char hi = (char)Math.Max(char.ToLowerInvariant(ci.BreadboardCol), char.ToLowerInvariant(c2));
+                if (hCol > lo && hCol < hi) return true;
+            }
+            return false;
+        }
+
         bool IsHoleBlockedByBody(string holeId)
         {
+            if (IsHoleUnderDualColumnBody(holeId)) return true;
             var pt = HolePt(holeId);
             return bodyBoxes.Any(b => pt.X >= b.MinX && pt.X <= b.MaxX && pt.Y >= b.MinY && pt.Y <= b.MaxY);
         }
@@ -624,6 +645,8 @@
                             return (hc.X - railRefCoord.X) * (hc.X - railRefCoord.X) + (hc.Y - railRefCoord.Y) * (hc.Y - railRefCoord.Y);
                         }).ToList();
                     if (compPinCandidates.Count == 0)
+                        compPinCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && !IsHoleUnderDualColumnBody(h) && BreadboardNet.AreConnected(h, connection.HoleId, BreadboardRowCount)).ToList();
+                    if (compPinCandidates.Count == 0)
                         compPinCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && BreadboardNet.AreConnected(h, connection.HoleId, BreadboardRowCount)).ToList();
 
                     var bbCompPin = compPinCandidates.FirstOrDefault();
@@ -692,6 +715,8 @@
                     var netCandidates = availableHoles
                         .Where(h => !usedHoles.Contains(h) && !IsHoleBlockedByBody(h) && BreadboardNet.AreConnected(h, holeId, BreadboardRowCount))
                         .ToList();
+                    if (netCandidates.Count == 0)
+                        netCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && !IsHoleUnderDualColumnBody(h) && BreadboardNet.AreConnected(h, holeId, BreadboardRowCount)).ToList();
                     if (netCandidates.Count == 0)
                         netCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && BreadboardNet.AreConnected(h, holeId, BreadboardRowCount)).ToList();
 
