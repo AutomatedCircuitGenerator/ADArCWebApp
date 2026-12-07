@@ -1,4 +1,4 @@
-﻿
+
 @code {
 
     //Not implemented at time of component repository switch (HOWWWWWWWWWWWWWWWW????)
@@ -105,7 +105,7 @@
         return values[startIndex + index] != 0 ? this.color : this.offColor;
     }
 
-    public static async void translate(ComponentInstance comp, long pinChangeCycle)
+    public static async Task translate(ComponentInstance comp, long pinChangeCycle)
     {
         int a = -1, b = -1, c = -1, d = -1, e = -1, f = -1, g = -1, dp = -1;
         if (0 == comp.GetConnection("a", out InstanceConnection? conn, out List<InstanceConnection>? all))
