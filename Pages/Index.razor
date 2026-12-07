@@ -756,13 +756,15 @@
     {
         try
         {
-            if (targetCardComponentId == -1) return;
+            if (e.Button != 0 || targetCardComponentId == -1) return;
+            var componentId = targetCardComponentId;
+            targetCardComponentId = -1;
             isVisible = "hidden";
             if (allowDrop) //ie, cursor is over the workbench
             {
                 ++localIds;
-                var componentData = ComponentDeclarations.Components[targetCardComponentId];
-                Console.WriteLine($"Placing component: {componentData.name}, with id: {targetCardComponentId} and type: {componentData.compType}");
+                var componentData = ComponentDeclarations.Components[componentId];
+                Console.WriteLine($"Placing component: {componentData.name}, with id: {componentId} and type: {componentData.compType}");
                 var n = new node(); //label with localId (easy tracking)
                 n.localLabels.Add("user_" + componentData.nodeName);
                 GraphSynthInvoke.GetNodes().Add(n);
@@ -784,7 +786,7 @@
 
 
                 //create frontend instance
-                var comp = new ComponentInstance(targetCardComponentId, n, e.ClientX - (.5 * componentData.rightOffset), e.ClientY - (.5 * componentData.bottomOffset) - 50);
+                var comp = new ComponentInstance(componentId, n, e.ClientX - (.5 * componentData.rightOffset), e.ClientY - (.5 * componentData.bottomOffset) - 50);
                 comp.localId = localIds;
                 Comps.Add(localIds, BuildCanvas?.UnZoom(comp)); //50 is height of toolbar
 
@@ -800,7 +802,7 @@
                 //TODO: check for performance improvements here.
 
                 await comp.LinkController(JsRuntime);
-                _componentFrequencies.IncrementFrequency(targetCardComponentId);
+                _componentFrequencies.IncrementFrequency(componentId);
 
                 //register the dht specifically to force the arduino to pause while awaiting response from sensor
                 if (IsDhtComponent(Comps[localIds]))

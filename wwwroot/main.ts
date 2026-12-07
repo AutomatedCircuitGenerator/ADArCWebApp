@@ -1,3 +1,4 @@
+import {NX3224T024} from "@controllers/nextion";
 ﻿//imported by index.html
 "use strict";
 
@@ -106,3 +107,5 @@ import {PMS5003} from "@controllers/pms5003";
 (<any>window).VL53L0X = VL53L0X;
 (<any>window).IRDETECTOR = IRDETECTOR;
 (<any>window).PMS5003 = PMS5003;
+
+(<any>window).NX3224T024 = NX3224T024;

@@ -1,0 +1,30 @@
+@inherits RazorComponent
+@attribute [Component("Nextion 2.4-inch HMI Display", "Output/Displays", "nextion", true, .6, 380, 300, paneHoverText: "NX3224T024 — 320x240 resistive touch")]
+@attribute [ComponentDocumentation("nextion.html")]
+@attribute [ComponentPin("Vcc", "Vcc", 370, 100, number: 1)]
+@attribute [ComponentPin("txd", "txd", 370, 125, number: 2)]
+@attribute [ComponentPin("rxd", "rxd", 370, 150, number: 3)]
+@attribute [ComponentPin("gnd", "gnd", 370, 175, number: 4)]
+@attribute [ComponentCode(CodeType.Include, "#include <SoftwareSerial.h>\n")]
+@attribute [ComponentCode(CodeType.Global, "SoftwareSerial nextion@(~\"txd\", ~\"rxd\");\n")]
+@attribute [ComponentCode(CodeType.Setup, "  nextion@.begin(9600);\n  delay(500);\n  nextionCommand@(\"bkcmd=0\");\n  nextionCommand@(\"cls 0\");\n  nextionCommand@(\"fill 20,160,280,60,31\");\n  nextionCommand@(\"xstr 10,30,300,60,0,65535,0,1,1,1,\\\"Hello Nextion!\\\"\");\n  nextionCommand@(\"thsp=0\");\n  nextionCommand@(\"sendxy=1\");\n")]
+@attribute [ComponentCode(CodeType.LoopMain, "  while (nextion@.available()) {\n    Serial.print(nextion@.read(), HEX);\n    Serial.print(' ');\n  }\n")]
+@attribute [ComponentCode(CodeType.Functions, "void nextionCommand@(const char* command) {\n  nextion@.print(command);\n  nextion@.write(0xFF);\n  nextion@.write(0xFF);\n  nextion@.write(0xFF);\n}\n")]
+@attribute [ComponentWarning("Simulator supports cls, fill, xstr, page, sendme, sendxy, dim, bkcmd, and coordinate touch reports at 9600 baud. A physical display needs a Nextion Editor project containing font 0. Use a suitable regulated 5V supply with common ground.")]
+
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="300" viewBox="0 0 380 300">
+    <title>Nextion NX3224T024 2.4-inch HMI display</title>
+    <rect x="3" y="3" width="350" height="284" rx="6" fill="#24578a" stroke="#15324a" stroke-width="3"/>
+    <rect x="10" y="12" width="334" height="254" rx="4" fill="#222"/>
+    <foreignObject x="17" y="19" width="320" height="240">
+        <canvas xmlns="http://www.w3.org/1999/xhtml" class="nextion-screen" width="320" height="240" style="width:320px;height:240px;background:black;touch-action:none"></canvas>
+    </foreignObject>
+    <text x="170" y="280" text-anchor="middle" font-size="11" fill="white">NEXTION NX3224T024 · 320 × 240</text>
+    @for (var i = 0; i < 4; i++)
+    {
+        <g>
+            <rect x="338" y="@(69 + i * 25)" width="12" height="12" fill="#d2b66b"/>
+            <text x="330" y="@(79 + i * 25)" text-anchor="end" fill="white" font-size="9">@(new[] { "5V", "TX", "RX", "GND" }[i])</text>
+        </g>
+    }
+</svg>
