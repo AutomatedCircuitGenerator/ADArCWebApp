@@ -1,6 +1,6 @@
 @inherits RazorComponent
 
-@attribute [Component("TMC2208 SilentStepStick", "Output/Motor Drivers", "tmc2208", true, .65, 400, 250, paneHoverText: "STEP/DIR driver with optional UART configuration")]
+@attribute [Component("TMC2208 SilentStepStick", "Output/Motors/Stepper Motor", "tmc2208", true, .65, 400, 250, paneHoverText: "STEP/DIR driver with optional UART configuration")]
 @attribute [ComponentDocumentation("tmc2208.html")]
 @attribute [BreadboardMount('d', col2: 'g', extraRotation: 3, allowOppositeStrip: false)]
 @attribute [ComponentWarning("Use an external motor supply and common ground. Set the current limit for your motor. VM is never powered by the Arduino. Bridge the carrier UART jumper and use a 1 kΩ series resistor from TX to PDN_UART for UART configuration.")]
