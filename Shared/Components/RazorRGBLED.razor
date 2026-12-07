@@ -95,6 +95,20 @@
         <path d="m8 14.4 5.9987 4.0518 1.1777 6.5679 L 15.176 34.0" stroke-linejoin="round"/>
     </g>
 
+    <!-- Current-Limiting Resistors on R, G, B legs -->
+    <g id="rgb_resistors">
+        @foreach (var rx in new[] { -9.477, 7.161, 15.176 })
+        {
+            <g transform="translate(@rx.ToString(System.Globalization.CultureInfo.InvariantCulture), 26.5)">
+                <rect x="-1.4" y="-3.8" width="2.8" height="7.6" rx="0.8" fill="#d9b382" stroke="#8c6d46" stroke-width="0.3"/>
+                <rect x="-1.4" y="-2.5" width="2.8" height="0.9" fill="#c0392b"/>
+                <rect x="-1.4" y="-0.8" width="2.8" height="0.9" fill="#c0392b"/>
+                <rect x="-1.4" y="0.9" width="2.8" height="0.9" fill="#6b4423"/>
+                <rect x="-1.4" y="2.4" width="2.8" height="0.7" fill="#d4af37"/>
+            </g>
+        }
+    </g>
+
     <!-- LED Body -->
     <path d="m8.3435 5.65v-5.9126c0-3.9132-3.168-7.0884-7.0855-7.0884-3.9125 0-7.0877 3.1694-7.0877 7.0884v13.649c1.4738 1.651 4.0968 2.7526 7.0877 2.7526 4.6195 0 8.3686-2.6179 8.3686-5.8594v-1.5235c-7.4e-4 -1.1426-0.47444-2.2039-1.283-3.1061z"
           opacity=".3"/>
