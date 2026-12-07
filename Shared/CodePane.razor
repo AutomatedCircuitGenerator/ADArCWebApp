@@ -4,7 +4,9 @@
 <div class="code-container">
 
     <span @onclick="ToggleCodePanelTip" style="cursor:pointer">💡 Code Panel</span>
-
+    
+    <input type="checkbox" @bind="MicroPython" @bind:after="SwitchMicroPython"/>
+    
     @if (_isCodePanelTipDisplayed)
     {
         <div class="code-tooltip">
@@ -56,9 +58,15 @@
         await jsRuntime.InvokeVoidAsync("toggleConsoleOutputBehavior");
     }
 
+    private bool MicroPython;
     private string _clearIcon = "🧹";
     private string _clearText = "Clear Console";
 
+    public void SwitchMicroPython()
+    {
+        
+    }
+    
     List<string> _text = ["This is the Console. Compiler and Serial output appears here!", ""];
 
     private int _index = 1;

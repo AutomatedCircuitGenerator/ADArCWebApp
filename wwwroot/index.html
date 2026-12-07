@@ -26,6 +26,9 @@
 <!--    <script src="lib/editor.ts"></script>-->
     <link rel="stylesheet" href="lib/intro.js/introjs.css">
 <!--    introjs.css contains introjs-helperLayer with a height of 758px. this causes a 4px white space to show up at the bottom when going through the tutorial. not sure why the responsive design isnt catching this.-->
+    <link rel="stylesheet" href="https://pyscript.net/releases/2026.7.3/core.css">
+    <script type="module" src="https://pyscript.net/releases/2026.7.3/core.js"></script>
+
 </head>
 
 <body>
@@ -57,13 +60,13 @@
             return [Number.isFinite(w) ? w : 0, Number.isFinite(h) ? h : 0];
         };
     </script>
-
 <!--    <div id="blazor-error-ui">
         An unhandled error has occurred.
         <a href="" class="reload">Reload</a>
         <a class="dismiss">🗙</a>
     </div>-->
     <script src="_framework/blazor.webassembly.js"></script>
+    <script type="py" src="./lib/execute.py" config="./lib/execute.py.json"></script>>
     <script>navigator.serviceWorker.register('service-worker.js');</script>
 </body>
 

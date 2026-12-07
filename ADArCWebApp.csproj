@@ -127,6 +127,9 @@
   <ItemGroup>
     <Content Remove="wwwroot\build\build.js" />
     <Content Remove="wwwroot\build\build.js.map" />
+    <Content Update="wwwroot\lib\execute.py.json">
+      <DependentUpon>execute.py</DependentUpon>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
