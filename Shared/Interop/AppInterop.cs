@@ -1,4 +1,4 @@
-﻿using ADArCWebApp.Shared.Simulation;
+using ADArCWebApp.Shared.Simulation;
 using Microsoft.JSInterop;
 using System.Text.Json;
 
@@ -87,7 +87,7 @@ namespace ADArCWebApp.Shared.Interop
 		/// The Arduino will pause until it gets a reponse after this is used.
 		/// </summary>
 		/// <param name="absoluteIndex">The absolute index of the pin to affect.</param>
-		public static async void RegisterResponseRequired(int absoluteIndex) {
+		public static async Task RegisterResponseRequired(int absoluteIndex) {
 			await JsModule!.InvokeVoidAsync("addResponseReqFlag", absoluteIndex);
 		}
 
@@ -95,7 +95,7 @@ namespace ADArCWebApp.Shared.Interop
 		/// Undos registerResponseRequired.
 		/// </summary>
 		/// <param name="absoluteIndex">The absolute index of the pin to affect.</param>
-		public static async void UnregisterResponseRequired(int absoluteIndex)
+		public static async Task UnregisterResponseRequired(int absoluteIndex)
 		{
 			await JsModule!.InvokeVoidAsync("removeResponseReqFlag", absoluteIndex);
 		}
@@ -113,14 +113,14 @@ namespace ADArCWebApp.Shared.Interop
 		/// <summary>
 		/// Asks JS to start the simulation.
 		/// </summary>
-		public static async void StartSimWrapper() {
+		public static async Task StartSimWrapper() {
 			await JsModule!.InvokeVoidAsync("startCodeLoop");
 		}
 
 		/// <summary>
 		/// Asks JS to update the code in the Monaco editor with a new value.
 		/// </summary>
-		public static async void UpdateCodeWrapper()
+		public static async Task UpdateCodeWrapper()
 		{
 			await JsModule!.InvokeVoidAsync("updateCodeInPane", BuildCode.code);
 		}
@@ -131,13 +131,13 @@ namespace ADArCWebApp.Shared.Interop
 		/// <param name="message">The text of the the error message.</param>
 		/// <param name="line">The line the error occurs on.</param>
 		/// <param name="column">The column the error occurs on.</param>
-		public static async void MakeMonacoErrorWrapper(string message, int line, int column) {
+		public static async Task MakeMonacoErrorWrapper(string message, int line, int column) {
 			await JsModule!.InvokeVoidAsync("makeMonacoError", message, line, column);
 		}
 		/// <summary>
 		/// Asks JS to remove all monaco errors.
 		/// </summary>
-		public static async void ClearMonacoErrorsWrapper()
+		public static async Task ClearMonacoErrorsWrapper()
 		{
 			await JsModule!.InvokeVoidAsync("clearMonacoErrors");
 		}
@@ -152,14 +152,14 @@ namespace ADArCWebApp.Shared.Interop
 		/// Asks JS to set the code in the pane to something other than the constructed code.
 		/// </summary>
 		/// <param name="code">the code to set the editor to.</param>
-		public static async void SetCodeWrapper(string code)
+		public static async Task SetCodeWrapper(string code)
 		{
 			await JsModule!.InvokeVoidAsync("updateCodeInPane", code);
 		}
 		/// <summary>
 		/// Asks JS to stop the simulation and cleans up the C# side of the CPU.
 		/// </summary>
-		public static async void StopWrapper() {
+		public static async Task StopWrapper() {
 			await JsModule!.InvokeVoidAsync("stop");
 			AvrCPU.portB = 0; AvrCPU.portC = 0; AvrCPU.portD = 0;
 			AvrCPU.updateMasking(0);
@@ -182,7 +182,7 @@ namespace ADArCWebApp.Shared.Interop
 		/// Sends pin updates to the Arduino.
 		/// </summary>
 		/// <param name="pkt">The instructions to send.</param>
-		public static async void SendInstructionsToArduino(TimingPacket pkt)
+		public static async Task SendInstructionsToArduino(TimingPacket pkt)
 		{
 			await JsModule!.InvokeVoidAsync("arduinoInput", pkt);
 		}
@@ -191,7 +191,7 @@ namespace ADArCWebApp.Shared.Interop
 		/// </summary>
 		/// <param name="channel">The channel (pin?) to affect.</param>
 		/// <param name="value">The value to set the channel to. (0-5 as voltage)</param>
-		public static async void SendAdcToArduino(int channel, double value)
+		public static async Task SendAdcToArduino(int channel, double value)
 		{
 			await JsModule!.InvokeVoidAsync("arduinoADCInput", channel, value);
 		}
@@ -208,12 +208,12 @@ namespace ADArCWebApp.Shared.Interop
 		/// </summary>
 		/// <param name="fileName">What to name the downloaded file.</param>
 		/// <param name="content">The file data to download.</param>
-		public static async void DownloadFile(string fileName, DotNetStreamReference content) {
+		public static async Task DownloadFile(string fileName, DotNetStreamReference content) {
 			await JsModule!.InvokeVoidAsync("downloadFile", fileName, content);
 			content.Dispose();
 		}
 
-		public static async void SetBoard(Board board)
+		public static async Task SetBoard(Board board)
 		{
 			await JsModule!.InvokeVoidAsync("setBoard", board);
 		}

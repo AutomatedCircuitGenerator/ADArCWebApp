@@ -281,7 +281,7 @@
     /// <param name="e">The change provided by the language.</param>
     /// <param name="prop">the property to affect.</param>
     /// <param name="convert">true if the property is a number, else false.</param>
-    private async void OnInput(ChangeEventArgs e, PropertyInfo prop, bool convert)
+    private async Task OnInput(ChangeEventArgs e, PropertyInfo prop, bool convert)
     {
         if (convert) //theoretically number data has convert true, -> double, whereas strings have convert false.
         {
@@ -308,9 +308,9 @@
     /// <summary>
     /// Removes a component. Provided for convenience when using the delete button in the menus.
     /// </summary>
-    private static void Remove()
+    private static Task Remove()
     {
-        Pages.Index.App!.RemoveComp(false, true);
+        return Pages.Index.App!.RemoveComp(false, true);
     }
 
     private bool showMenu = false;
@@ -357,7 +357,8 @@
     /// </summary>
     private void RightClick(MouseEventArgs e)
     {
-        CanvasClick?.Invoke();
+        // Select this component (and close other menus) so menu actions like Delete act on it
+        handleClick.InvokeAsync(e);
         rightClickable = true;
         if (Transform != null)
         {

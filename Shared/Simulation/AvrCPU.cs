@@ -1,4 +1,4 @@
-﻿using ADArCWebApp.Shared.Interop;
+using ADArCWebApp.Shared.Interop;
 using System.Reflection;
 
 namespace ADArCWebApp.Shared.Simulation
@@ -91,7 +91,7 @@ namespace ADArCWebApp.Shared.Simulation
 		/// </param>
 		/// <param name="index">The absolute pin index of the pin to affect.</param>
 		/// <param name="state">The on/off state to change the pin to.</param>
-		public static async void setPinState(long originCycle, int index, bool state) { 
+		public static async Task setPinState(long originCycle, int index, bool state) { 
 			int st = state ? 1 : 0;
 			bool isOn = await getPinState(index);
 
@@ -132,7 +132,7 @@ namespace ADArCWebApp.Shared.Simulation
 
 			//appinterop
 			//dont update components, bad for important performance
-			AppInterop.SendInstructionsToArduino(new (originCycle, new PinInstruction(index, state, 0)));//do it now
+			_ = AppInterop.SendInstructionsToArduino(new (originCycle, new PinInstruction(index, state, 0)));//do it now
 
 		}
 	}
