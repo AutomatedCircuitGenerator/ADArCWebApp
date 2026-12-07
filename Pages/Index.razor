@@ -131,7 +131,7 @@
             </button>
         </div>
     </div>
-    <div class="page-content" @onmousedown="CheckForCardDrag" @onmousemove="DragCardIfPossible" @onmouseup="async (e) => { AddToCanvasIfNecessary(e, true);}">
+    <div class="page-content" @onmousedown="CheckForCardDrag" @onmousemove="DragCardIfPossible" @onmouseup="async (e) => { await AddToCanvasIfNecessary(e, true); }">
         <div class="main-canvas" tabindex="0" @onkeydown="HandleKeyPress" @ref="_mainCanvasContainer">
             <MainCanvas comps="Comps"
                         ShowBreadboard="showBreadboard"
@@ -451,6 +451,10 @@
                 if (role == BreadboardPinRole.Signal)
                     role = ComponentData.GetPinPowerRole(pin.gsName);
 
+                // Route off-board signal/I2C pins directly to the Arduino instead of through the breadboard
+                if (!comp.MountedOnBreadboard && role == BreadboardPinRole.Signal)
+                    continue;
+
                 var candidates = role switch
                 {
                     BreadboardPinRole.Power => positiveHoles,
@@ -589,14 +593,14 @@
                     int column = int.Parse(lineSection[(mid + 1)..^0]);
                     //cut off error: to get message
                     string message = Regex.Match(response.stderr, "error:.*").Captures.First().Value[7..^0];
-                    AppInterop.MakeMonacoErrorWrapper(message, line, column);
+                    await AppInterop.MakeMonacoErrorWrapper(message, line, column);
                 }
             }
             else //no errors
             {
                 CodePane?.UpdateConsoleOutput(response.stdout, false);
-                AppInterop.ClearMonacoErrorsWrapper();
-                AppInterop.StartSimWrapper();
+                await AppInterop.ClearMonacoErrorsWrapper();
+                await AppInterop.StartSimWrapper();
                 runStopButton = "🟥";
                 runStopText = "Stop";
                 IsRunning = true;
@@ -604,7 +608,7 @@
         }
         else //stop running
         {
-            AppInterop.StopWrapper();
+            await AppInterop.StopWrapper();
             CodePane!.CommitBuffer();
             CodePane!.UpdateConsoleOutput("Stopped.\n", false);
             runStopButton = "▶️";
@@ -748,7 +752,7 @@
         moverOffsetTop = e.ClientY;
     }
 
-    private async void AddToCanvasIfNecessary(MouseEventArgs e, bool trackHistory = false)
+    private async Task AddToCanvasIfNecessary(MouseEventArgs e, bool trackHistory = false)
     {
         try
         {
@@ -804,11 +808,11 @@
                     //Console.WriteLine("wait for:" + comps[localIds].connMap[1][0].toId);
                     if (Comps[localIds].ConnMap.ContainsKey(1) && Comps[localIds].ConnMap[1].Count > 0)
                     {
-                        AppInterop.RegisterResponseRequired(Comps[localIds].ConnMap[1][0].ToId);
+                        await AppInterop.RegisterResponseRequired(Comps[localIds].ConnMap[1][0].ToId);
                     }
                 }
 
-                AppInterop.UpdateCodeWrapper();
+                await AppInterop.UpdateCodeWrapper();
                 await JsRuntime.InvokeVoidAsync("onLoad");
                 await JsRuntime.InvokeVoidAsync("onAppend");
                 ToastService.AddToast("Code panel updated.", Variant.Info);
@@ -1219,7 +1223,7 @@
     /// <summary>
     /// Deletes a component.
     /// </summary>
-    public async void RemoveComp(bool suppressToast = false, bool trackHistory = false)
+    public async Task RemoveComp(bool suppressToast = false, bool trackHistory = false)
     {
         var removedComponent = Comps[SelectedComponent];
         if (trackHistory)
@@ -1235,7 +1239,7 @@
         {
             if (Comps[SelectedComponent].ConnMap.ContainsKey(1) && Comps[SelectedComponent].ConnMap[1].Count > 0)
             {
-                AppInterop.UnregisterResponseRequired(Comps[SelectedComponent].ConnMap[1][0].ToId);
+                await AppInterop.UnregisterResponseRequired(Comps[SelectedComponent].ConnMap[1][0].ToId);
             }
         }
 
@@ -1256,7 +1260,7 @@
         StateHasChanged();
         if (!suppressToast) ToastService.AddToast("Code panel updated.", Variant.Info);
         await JsRuntime.InvokeVoidAsync("onDelete");
-        AppInterop.UpdateCodeWrapper();
+        await AppInterop.UpdateCodeWrapper();
         await JsRuntime.InvokeVoidAsync("onLoad");
         await JsRuntime.InvokeVoidAsync("onAppend");
     }
@@ -1272,7 +1276,7 @@
         else if (e.Key == "y" && e.CtrlKey) Redo();
         // 1 is the arduino, -2 is the canvas or -1 is null (no component) -3 is breadboard
         if ((e.Key is not ("Backspace" or "Delete")) || SelectedComponent == -2 || SelectedComponent == -3 || SelectedComponent == -1 || SelectedComponent == 1) return;
-        RemoveComp(false, true);
+        _ = RemoveComp(false, true);
         SelectedComponent = -1;
     }
 
@@ -1534,7 +1538,7 @@
             {
                 Console.WriteLine($"Removing component {comp.Key}");
                 SelectedComponent = comp.Key;
-                RemoveComp(true);
+                await RemoveComp(true);
                 SelectedComponent = -1;
             }
 
@@ -1610,7 +1614,7 @@
                 {
                     if (comp.ConnMap.ContainsKey(1) && comp.ConnMap[1].Count > 0)
                     {
-                        AppInterop.RegisterResponseRequired(comp.ConnMap[1][0].ToId);
+                        await AppInterop.RegisterResponseRequired(comp.ConnMap[1][0].ToId);
                         Console.WriteLine("Registered DHT component");
                     }
                 }
@@ -1620,7 +1624,7 @@
 
             BuildCanvas.ResetTransform();
             Console.WriteLine("Setting code");
-            AppInterop.SetCodeWrapper(data.Code);
+            await AppInterop.SetCodeWrapper(data.Code);
             CheckForDualSoftwareSerialWarning();
             StateHasChanged();
             Console.WriteLine("Bench setup complete");
@@ -1644,7 +1648,7 @@
     /// <summary>
     /// Create file data and send it off to JS for downloading.
     /// </summary>
-    public async void DownloadFile()
+    public async Task DownloadFile()
     {
         var stream = new MemoryStream();
         var writer = new StreamWriter(stream);
@@ -1654,7 +1658,7 @@
 
         using var streamRef = new DotNetStreamReference(stream: stream, leaveOpen: true);
 
-        AppInterop.DownloadFile("adarc-circuit.adarc", streamRef);
+        await AppInterop.DownloadFile("adarc-circuit.adarc", streamRef);
     }
 
 
@@ -1724,7 +1728,7 @@
 
 
     // runs the introjs tutorial
-    public async void RunTutorial()
+    public async Task RunTutorial()
     {
         // var module = await JS.InvokeAsync<IJSObjectReference>("window.backendManager.getBackendManager");
         // ant-menu-submenu-hidden
@@ -2004,11 +2008,11 @@
         {
             case UserActionType.Add:
                 SelectedComponent = lastAction.LocalId;
-                RemoveComp();
+                _ = RemoveComp();
                 break;
             case UserActionType.Remove:
                 targetCardComponentId = lastAction.GlobalId;
-                AddToCanvasIfNecessary(lastAction.MouseEventArgs);
+                _ = AddToCanvasIfNecessary(lastAction.MouseEventArgs);
                 break;
         }
     }
@@ -2024,11 +2028,11 @@
         {
             case UserActionType.Add:
                 targetCardComponentId = lastAction.GlobalId;
-                AddToCanvasIfNecessary(lastAction.MouseEventArgs);
+                _ = AddToCanvasIfNecessary(lastAction.MouseEventArgs);
                 break;
             case UserActionType.Remove:
                 SelectedComponent = lastAction.LocalId;
-                RemoveComp();
+                _ = RemoveComp();
                 break;
         }
     }

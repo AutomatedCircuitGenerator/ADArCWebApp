@@ -1,4 +1,4 @@
-﻿@code {
+@code {
 
   //Not implemented at time of component repository switch
     private double mmToPix = 3.78;
@@ -48,7 +48,7 @@
         }
     }
 
-    public static async void translate(ComponentInstance comp, long pinChangeCycle)
+    public static async Task translate(ComponentInstance comp, long pinChangeCycle)
     {
         bool dir = false;
         bool step = false;

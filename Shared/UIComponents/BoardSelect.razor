@@ -1,4 +1,4 @@
-﻿@if (_isVisible)
+@if (_isVisible)
 {
     <div style="padding: 20px; border-radius: 5px; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 500px; box-shadow: 0 3px 30px rgba(33, 33, 33, .3); z-index: 1000000">
         <h1 style="font-size: 18px; font-weight: 700; margin-bottom: 20px">@GetHeading()</h1>
@@ -114,7 +114,7 @@
 
         if (firstVisit != "false")
         {
-            Pages.Index.App!.RunTutorial();
+            await Pages.Index.App!.RunTutorial();
             await LocalStorageService.AddItem("firstVisit", "false");
         }
     }

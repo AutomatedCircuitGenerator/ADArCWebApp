@@ -1,7 +1,7 @@
 @inherits RazorComponent
 @attribute [Component("TF-Luna Time-of-Flight", "Input/Distance Sensors", "tfLunaLidarI2C", true, 1, 75, 75, paneHoverText: "TF-Luna")]
 @attribute [ComponentDocumentation("tfLuna.html#styler-id1.1.1.2.8.10.9.1")]
-@attribute [BreadboardMount('j', maxScale: 3.1)]
+@attribute [BreadboardMount('j', maxScale: 1.5)]
 @attribute [ComponentCode(CodeType.Include, 
     "#include <Arduino.h>\n#include <Wire.h>\n#include <TFLI2C.h>                // TFLuna-I2C Library v.0.2.0")]
 @attribute [ComponentCode(CodeType.Setup,     "  Wire.begin(); // initialize Wire library")]
@@ -9,10 +9,10 @@
 @attribute [ComponentCode(CodeType.Global, "TFLI2C tflI2C@;\nint16_t  tfDist@; // distance in centimeters")]
 
 
-@attribute [ComponentPin("gnd", "gnd",100, 98, number: 2)]
-@attribute [ComponentPin("5V", "5V", 85, 98, number: 1)]
-@attribute [ComponentPin("rxd", "rxd",90, 98, number: 4)]
-@attribute [ComponentPin("txd", "txd",95, 98, number: 3)]
+@attribute [ComponentPin("gnd", "gnd", 86, 78, number: 2)]
+@attribute [ComponentPin("5V", "5V", 50, 78, number: 1)]
+@attribute [ComponentPin("rxd", "rxd", 62, 78, number: 4)]
+@attribute [ComponentPin("txd", "txd", 74, 78, number: 3)]
 
 @attribute [ComponentProperty("distance", 50.0, typeof(double))]
 @code {
