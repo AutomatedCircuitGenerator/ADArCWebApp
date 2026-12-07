@@ -1,4 +1,4 @@
-﻿using ADArCWebApp.Shared.Interop;
+using ADArCWebApp.Shared.Interop;
 
 namespace ADArCWebApp.Shared;
 
@@ -25,7 +25,7 @@ public class BoardService(IJSRuntime js)
         {
             if (value != _board)
             {
-                AppInterop.SetBoard(value);
+                _ = AppInterop.SetBoard(value);
             }
 
             _board = value;
