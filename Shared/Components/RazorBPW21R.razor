@@ -1,0 +1,70 @@
+@inherits RazorComponent
+@attribute [Component("Photodiode Light / Flame Detection", "Input/Light Sensors", "bpw21r", true, .8, 290, 200, paneHoverText: "BPW21R / Photosensitive 4-Pin")]
+@attribute [ComponentDocumentation("photodiodes.html")]
+@attribute [ComponentPin("5V", "5V", 270, 40, number: 1)]
+@attribute [ComponentPin("gnd", "gnd", 270, 65, number: 2)]
+@attribute [ComponentPin("digital_out", "digital_out", 270, 90, number: 3)]
+@attribute [ComponentPin("analog_out", "analog_out", 270, 115, number: 4)]
+@attribute [ComponentProperty("light", 0.0, typeof(double))]
+@attribute [ComponentProperty("sensitivity", 50.0, typeof(double))]
+@attribute [ComponentProperty("supply", 5.0, typeof(double))]
+@attribute [ComponentWarning("Normalized module model: more incident light lowers AO, and DO is active-low above the sensitivity threshold. Supply range is 3.3–5V. Calibrate real hardware; this model does not simulate spectral response or fire safety.")]
+@attribute [ComponentCode(CodeType.Global, "const int lightAnalogPin@ = ~\"analog_out\";\nconst int lightDigitalPin@ = ~\"digital_out\";\nvolatile bool lightChanged@ = false;\nunsigned long lastLightReport@ = 0;\n")]
+@attribute [ComponentCode(CodeType.Setup, "  pinMode(lightAnalogPin@, INPUT);\n  pinMode(lightDigitalPin@, INPUT_PULLUP);\n  if (digitalPinToInterrupt(lightDigitalPin@) != NOT_AN_INTERRUPT) {\n    attachInterrupt(digitalPinToInterrupt(lightDigitalPin@), lightChange@, CHANGE);\n  }\n")]
+@attribute [ComponentCode(CodeType.LoopMain, "  if (millis() - lastLightReport@ >= 250) {\n    lastLightReport@ = millis();\n    noInterrupts();\n    bool changed@ = lightChanged@;\n    lightChanged@ = false;\n    interrupts();\n    int lightReading@ = analogRead(lightAnalogPin@);\n    bool lightDetected@ = digitalRead(lightDigitalPin@) == LOW;\n    Serial.print(\"Photodiode AO: \");\n    Serial.print(lightReading@);\n    Serial.print(\" | DO detected: \");\n    Serial.print(lightDetected@);\n    Serial.print(\" | interrupt change: \");\n    Serial.println(changed@);\n  }\n")]
+@attribute [ComponentCode(CodeType.Functions, "void lightChange@() {\n  lightChanged@ = true;\n}\n")]
+
+@code {
+    [Parameter, ValueSettingDouble("Incident light (%)", 0, 0, 100)]
+    public double light { get; set; }
+
+    [Parameter, ValueSettingDouble("Sensitivity (%)", 50, 0, 100)]
+    public double sensitivity { get; set; } = 50;
+
+    [Parameter, ValueSettingDouble("Supply voltage (V)", 5, 3.3, 5)]
+    public double supply { get; set; } = 5;
+
+    private async Task SetSensitivity(ChangeEventArgs args)
+    {
+        if (!double.TryParse(args.Value?.ToString(), out var value)) return;
+        sensitivity = Math.Clamp(value, 0, 100);
+        Component?.CompParams["sensitivity"].SetValue(sensitivity);
+        if (Controller != null)
+            await Controller.InvokeVoidAsync("setSensitivity", sensitivity);
+    }
+}
+
+<svg xmlns="http://www.w3.org/2000/svg" width="290" height="200" viewBox="0 0 290 200">
+    <title>BPW21R four-pin photodiode comparator module</title>
+    <rect x="8" y="8" width="260" height="132" rx="6" fill="#235a92" stroke="#183247" stroke-width="3"/>
+    <circle cx="48" cy="70" r="28" fill="#bec3c8" stroke="#727b82" stroke-width="4"/>
+    <circle cx="48" cy="70" r="19" fill="#384b42" stroke="#222" stroke-width="2"/>
+    <path d="M36 55L55 82 M41 53L60 80" stroke="#94ad92" stroke-width="2"/>
+    <rect x="92" y="60" width="58" height="33" fill="#222"/>
+    <text x="121" y="81" fill="#eee" font-size="10" text-anchor="middle">LM393</text>
+    <rect x="167" y="34" width="38" height="40" fill="#237cbd" stroke="#b5a772" stroke-width="3"/>
+    <circle cx="186" cy="54" r="11" fill="#d0d5db"/>
+    <path d="M179 54H193" stroke="#555" stroke-width="3"/>
+    <circle class="photodiode-detected" cx="183" cy="107" r="6" fill="#31382d"/>
+    <text x="195" y="111" fill="white" font-size="9">DO</text>
+    <text x="118" y="125" fill="white" font-size="11" text-anchor="middle">PHOTODIODE</text>
+    @for (var i = 0; i < 4; i++)
+    {
+        <g>
+            <rect x="264" y="@(34 + i * 25)" width="12" height="12" fill="#d3b46d"/>
+            <text x="256" y="@(44 + i * 25)" text-anchor="end" fill="white" font-size="10">@(new[] { "VCC", "GND", "DO", "AO" }[i])</text>
+        </g>
+    }
+    @if (Component?.localId > 0)
+    {
+        <foreignObject x="8" y="145" width="265" height="52">
+            <div xmlns="http://www.w3.org/1999/xhtml" style="font:12px sans-serif;background:#fff;padding:4px;border-radius:4px"
+                 @onmousedown:stopPropagation @onmouseup:stopPropagation @onclick:stopPropagation>
+                <label>Sensitivity @sensitivity.ToString("0")%
+                    <input type="range" aria-label="Photodiode sensitivity" min="0" max="100" step="1" value="@sensitivity"
+                           @oninput="SetSensitivity" style="width:160px;vertical-align:middle"/>
+                </label>
+            </div>
+        </foreignObject>
+    }
+</svg>
