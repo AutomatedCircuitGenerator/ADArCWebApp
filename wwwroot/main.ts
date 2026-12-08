@@ -53,6 +53,7 @@ import {PMS5003} from "@controllers/pms5003";
 import {TMC2208} from "@controllers/tmc2208";
 import {GP2Y0A} from "@controllers/gp2y0a";
 import {SDCard} from "@controllers/sdcard";
+import {Thermistor} from "@controllers/thermistor";
 
 //setup the interop module for use by the C# side (Interop/AppInterop.cs)
 (<any>window).interopManager = interopManager;
@@ -112,3 +113,4 @@ import {SDCard} from "@controllers/sdcard";
 (<any>window).TMC2208 = TMC2208;
 (<any>window).GP2Y0A = GP2Y0A;
 (<any>window).SDCard = SDCard;
+(<any>window).Thermistor = Thermistor;

@@ -55,6 +55,7 @@
     <string>tmc2208_arduino.grxml</string>
     <string>gp2y0a_arduino.grxml</string>
     <string>sdCard_arduino.grxml</string>
+    <string>thermistor_arduino.grxml</string>
   </ruleFileNames>
   <name>CONNECT</name>
   <TriggerRuleNum>0</TriggerRuleNum>
