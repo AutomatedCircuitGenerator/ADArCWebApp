@@ -56,6 +56,7 @@ import {SDCard} from "@controllers/sdcard";
 import {Thermistor} from "@controllers/thermistor";
 import {A4988} from "@controllers/a4988";
 import {NEMA17} from "@controllers/nema17";
+import {NEMA23} from "@controllers/nema23";
 
 //setup the interop module for use by the C# side (Interop/AppInterop.cs)
 (<any>window).interopManager = interopManager;
@@ -118,3 +119,4 @@ import {NEMA17} from "@controllers/nema17";
 (<any>window).Thermistor = Thermistor;
 (<any>window).A4988 = A4988;
 (<any>window).NEMA17 = NEMA17;
+(<any>window).NEMA23 = NEMA23;

@@ -60,6 +60,7 @@
     <string>add_thermistor.grxml</string>
     <string>add_a4988.grxml</string>
     <string>add_nema17.grxml</string>
+    <string>add_nema23.grxml</string>
   </ruleFileNames>
   <name>ADD</name>
   <TriggerRuleNum>0</TriggerRuleNum>
