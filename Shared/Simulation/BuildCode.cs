@@ -29,7 +29,7 @@ namespace ADArCWebApp.Shared.Simulation
 					continue;
 				}
 
-				var include = regex.Matches(c.Data.codeForGen[CodeType.Include]).Select(m => m.Groups[1].Value).ToList();
+				var include = regex.Matches(GetProvidedCode(c, CodeType.Include)).Select(m => m.Groups[1].Value).ToList();
 				var output = regex.Matches(b.ToString()).Cast<Match>().Select(m => m.Groups[1].Value).ToList();
 
 				foreach (var inc1 in include)
@@ -156,6 +156,59 @@ namespace ADArCWebApp.Shared.Simulation
 				return ret;
 			}
 		}
+		/// <summary>
+		/// Resolves a component's effective code snippet for a given section, accounting for per-instance
+		/// settings such as switching DE2120 between SoftwareSerial and Hardware Serial.
+		/// </summary>
+		private static string GetProvidedCode(ComponentInstance c, CodeType codeType)
+		{
+			string code = c.Data?.codeForGen?.GetValueOrDefault(codeType) ?? "";
+			if (string.IsNullOrEmpty(code)) return "";
+
+			if (c.CompParams.TryGetValue("serialmode", out var modeParam) &&
+				string.Equals(modeParam?.GetValue()?.ToString(), "Hardware Serial", StringComparison.OrdinalIgnoreCase))
+			{
+				string hwPort = "Serial";
+				try
+				{
+					c.GetConnection("txd", out InstanceConnection? txConn, out _);
+					if (txConn != null)
+					{
+						hwPort = txConn.ToId switch
+						{
+							18 or 19 => "Serial1",
+							16 or 17 => "Serial2",
+							14 or 15 => "Serial3",
+							_ => "Serial"
+						};
+					}
+				}
+				catch (KeyNotFoundException)
+				{
+					// Fall back to default Serial if pin isn't bound yet
+				}
+
+				if (codeType == CodeType.Include)
+				{
+					code = Regex.Replace(code, @"#include\s+<SoftwareSerial\.h>\r?\n?", "");
+				}
+				else if (codeType == CodeType.Global)
+				{
+					code = Regex.Replace(code, @"SoftwareSerial\s+[^;]+;\r?\n?", "");
+				}
+				else if (codeType == CodeType.Setup)
+				{
+					if (hwPort == "Serial")
+					{
+						code = Regex.Replace(code, @"\t?de2120Serial@\.begin\(9600\);\r?\n?", "");
+					}
+					code = code.Replace("de2120Serial@", hwPort);
+				}
+			}
+
+			return code;
+		}
+
 		///<summary>
 		///Handles removing sheet pin name formatting (~"name") and changes it to pin number.
 		///Also warns if the component is missing code.
@@ -167,7 +220,7 @@ namespace ADArCWebApp.Shared.Simulation
 			string prePin = "";
 			try
 			{
-				prePin = c.Data.codeForGen[codeType];
+				prePin = GetProvidedCode(c, codeType);
 			}
 			catch (NullReferenceException)
 			{

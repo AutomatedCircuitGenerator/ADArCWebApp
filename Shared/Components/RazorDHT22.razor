@@ -1,4 +1,6 @@
-﻿@attribute [Component("Temp & Humidity", "Input/Temperature and Humidity Sensors", "dht22", true, .9, 18.5, 19.154, paneHoverText: "DHT22")]
+@attribute [Component("Temp & Humidity", "Input/Temperature and Humidity Sensors", "dht22", true, .9, 18.5, 19.154, paneHoverText: "DHT22")]
+@attribute [ComponentDocumentation("dht11.html#styler-id1.1.1.2.8.13.7.1")]
+@attribute [BreadboardMount('j')]
 @attribute [ComponentCode(CodeType.Global, 
     "#define DHTPIN@ ~\"signal\"\n" +
     "#define DHTTYPE DHT22\n" +
@@ -96,7 +98,7 @@
         return BitReverseTable[toReverse];
     }
 
-    public static async void translate(ComponentInstance comp, long pinChangeCycle)
+    public static async Task translate(ComponentInstance comp, long pinChangeCycle)
     {
         bool pin = false;
         if (0 == comp.GetConnection("signal", out InstanceConnection? conn, out List<InstanceConnection>? all))
@@ -106,13 +108,13 @@
         //pullup
         if (pin && comp.midSignal == 0)
         {
-            AvrCPU.setPinState(pinChangeCycle, conn!.ToId, true);//dummy response
+            await AvrCPU.setPinState(pinChangeCycle, conn!.ToId, true);//dummy response
         }
         //pulldown
         if (!pin && comp.midSignal == 0)
         {
             comp.midSignal = 1;
-            AvrCPU.setPinState(pinChangeCycle, conn!.ToId, false);//dummy response
+            await AvrCPU.setPinState(pinChangeCycle, conn!.ToId, false);//dummy response
         }
         if (pin && comp.midSignal == 1)//pullup
         {
@@ -154,7 +156,7 @@
 
         //state exits loop in false state, no need to change.
 
-        AppInterop.SendInstructionsToArduino(pkt);
+        _ = AppInterop.SendInstructionsToArduino(pkt);
         comp.midSignal = 0;
     }
 
