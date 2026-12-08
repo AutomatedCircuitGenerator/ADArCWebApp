@@ -56,6 +56,7 @@
     <string>add_tb6612fng.grxml</string>
     <string>add_tmc2208.grxml</string>
     <string>add_gp2y0a.grxml</string>
+    <string>add_sdCard.grxml</string>
   </ruleFileNames>
   <name>ADD</name>
   <TriggerRuleNum>0</TriggerRuleNum>
