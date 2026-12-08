@@ -407,6 +407,50 @@
             : (holeCoord.X <= cx ? CardinalDir.Left : CardinalDir.Right);
     }
 
+    private WireRouteRequest CreateDirectWireRequest(
+        InstanceConnection connection,
+        Dictionary<int, WireObstacle> boxMap)
+    {
+        var toPin = connection.To.Data.pinInfo[connection.ToId];
+        var fromPin = connection.From.Data.pinInfo[connection.FromId];
+        double fromScale = connection.From.Data.workbenchScaleFactor;
+        double toScale = connection.To.Data.workbenchScaleFactor;
+
+        var start = new WirePoint(
+            connection.From.X + RotateX(connection.From.rotation, fromPin.x, fromPin.y) * fromScale,
+            connection.From.Y + RotateY(connection.From.rotation, fromPin.x, fromPin.y) * fromScale);
+        var end = new WirePoint(
+            connection.To.X + RotateX(connection.To.rotation, toPin.x, toPin.y) * toScale,
+            connection.To.Y + RotateY(connection.To.rotation, toPin.x, toPin.y) * toScale);
+
+        boxMap.TryGetValue(connection.From.localId, out var fromBox);
+        boxMap.TryGetValue(connection.To.localId, out var toBox);
+
+        var startDir = ComputeComponentPinExitDir(connection.From, start, fromBox, end);
+        var endDir = ComputeComponentPinExitDir(connection.To, end, toBox, start);
+        double startInnerOffset = ComputeInnerRowStaggerOffset(connection.From, start, startDir);
+        double endInnerOffset = ComputeInnerRowStaggerOffset(connection.To, end, endDir);
+        string busKey = $"NB_{connection.To.localId}_{connection.ToId}_{connection.Color}";
+        string tooltip = $"{connection.From.Data.name} {fromPin.name} → {connection.To.Data.name} {toPin.name}";
+
+        return new WireRouteRequest(
+            connection.Color,
+            start,
+            end,
+            connection.From.localId,
+            connection.To.localId,
+            tooltip,
+            startDir,
+            endDir,
+            busKey,
+            false,
+            false,
+            fromBox,
+            toBox,
+            startInnerOffset,
+            endInnerOffset);
+    }
+
     private List<WireRouteRequest> BuildNoBreadboardRouteRequests(
         List<InstanceConnection> connections,
         Dictionary<int, WireObstacle> boxMap)
@@ -414,44 +458,7 @@
         var list = new List<WireRouteRequest>(connections.Count);
         foreach (var connection in connections)
         {
-            var toPin = connection.To.Data.pinInfo[connection.ToId];
-            var fromPin = connection.From.Data.pinInfo[connection.FromId];
-            double fromScale = connection.From.Data.workbenchScaleFactor;
-            double toScale = connection.To.Data.workbenchScaleFactor;
-
-            var start = new WirePoint(
-                connection.From.X + RotateX(connection.From.rotation, fromPin.x, fromPin.y) * fromScale,
-                connection.From.Y + RotateY(connection.From.rotation, fromPin.x, fromPin.y) * fromScale);
-            var end = new WirePoint(
-                connection.To.X + RotateX(connection.To.rotation, toPin.x, toPin.y) * toScale,
-                connection.To.Y + RotateY(connection.To.rotation, toPin.x, toPin.y) * toScale);
-
-            boxMap.TryGetValue(connection.From.localId, out var fromBox);
-            boxMap.TryGetValue(connection.To.localId, out var toBox);
-
-            var startDir = ComputeComponentPinExitDir(connection.From, start, fromBox, end);
-            var endDir = ComputeComponentPinExitDir(connection.To, end, toBox, start);
-            double startInnerOffset = ComputeInnerRowStaggerOffset(connection.From, start, startDir);
-            double endInnerOffset = ComputeInnerRowStaggerOffset(connection.To, end, endDir);
-            string busKey = $"NB_{connection.To.localId}_{connection.ToId}_{connection.Color}";
-            string tooltip = $"{connection.From.Data.name} {fromPin.name} → {connection.To.Data.name} {toPin.name}";
-
-            list.Add(new WireRouteRequest(
-                connection.Color,
-                start,
-                end,
-                connection.From.localId,
-                connection.To.localId,
-                tooltip,
-                startDir,
-                endDir,
-                busKey,
-                false,
-                false,
-                fromBox,
-                toBox,
-                startInnerOffset,
-                endInnerOffset));
+            list.Add(CreateDirectWireRequest(connection, boxMap));
         }
         return list;
     }
@@ -475,8 +482,29 @@
             return new WirePoint(p.x, p.y);
         }
 
+        bool IsHoleUnderDualColumnBody(string holeId)
+        {
+            if (holeId.Length < 2 || holeId.Contains('_', StringComparison.Ordinal)) return false;
+            char hCol = char.ToLowerInvariant(holeId[0]);
+            if (!int.TryParse(holeId.AsSpan(1), out int hRow)) return false;
+            foreach (var ci in comps.Values)
+            {
+                if (!ci.MountedOnBreadboard || ci.Data.BreadboardMountAttr == null) continue;
+                char c2 = ci.Data.BreadboardMountAttr.Col2;
+                if (c2 == '\0') continue;
+                int minR = ci.BreadboardStartRow;
+                int maxR = ci.BreadboardStartRow + Math.Max(1, ci.BreadboardRowSpan) - 1;
+                if (hRow < minR || hRow > maxR) continue;
+                char lo = (char)Math.Min(char.ToLowerInvariant(ci.BreadboardCol), char.ToLowerInvariant(c2));
+                char hi = (char)Math.Max(char.ToLowerInvariant(ci.BreadboardCol), char.ToLowerInvariant(c2));
+                if (hCol > lo && hCol < hi) return true;
+            }
+            return false;
+        }
+
         bool IsHoleBlockedByBody(string holeId)
         {
+            if (IsHoleUnderDualColumnBody(holeId)) return true;
             var pt = HolePt(holeId);
             return bodyBoxes.Any(b => pt.X >= b.MinX && pt.X <= b.MaxX && pt.Y >= b.MinY && pt.Y <= b.MaxY);
         }
@@ -503,14 +531,26 @@
             ).Concat(positiveHoles).Concat(negativeHoles).ToList();
 
         var drawnArduinoWires = new HashSet<(int, int, string)>();
+        var handledOriginalWires = new HashSet<InstanceConnection>();
+        bool usedLPlus = false, usedRPlus = false, usedLMinus = false, usedRMinus = false;
+
+        void TrackRailUsage(string hole)
+        {
+            if (hole.StartsWith("LPLUS_", StringComparison.OrdinalIgnoreCase)) usedLPlus = true;
+            else if (hole.StartsWith("RPLUS_", StringComparison.OrdinalIgnoreCase)) usedRPlus = true;
+            else if (hole.StartsWith("LMINUS_", StringComparison.OrdinalIgnoreCase)) usedLMinus = true;
+            else if (hole.StartsWith("RMINUS_", StringComparison.OrdinalIgnoreCase)) usedRMinus = true;
+        }
 
         foreach (var comp in comps.Values)
         {
             foreach (var connection in comp.BreadboardConnections)
             {
+                TrackRailUsage(connection.HoleId);
                 var originalWire = connections.FirstOrDefault(c =>
                     (c.From.localId == comp.localId && c.FromId == connection.FromPinId) ||
                     (c.To.localId == comp.localId && c.ToId == connection.FromPinId));
+                if (originalWire != null) handledOriginalWires.Add(originalWire);
                 var wireColor = originalWire?.Color ?? connection.Color;
 
                 bool pinMountedInHole = comp.MountedOnBreadboard && comp.BreadboardPinMap.ContainsKey(connection.FromPinId);
@@ -605,6 +645,8 @@
                             return (hc.X - railRefCoord.X) * (hc.X - railRefCoord.X) + (hc.Y - railRefCoord.Y) * (hc.Y - railRefCoord.Y);
                         }).ToList();
                     if (compPinCandidates.Count == 0)
+                        compPinCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && !IsHoleUnderDualColumnBody(h) && BreadboardNet.AreConnected(h, connection.HoleId, BreadboardRowCount)).ToList();
+                    if (compPinCandidates.Count == 0)
                         compPinCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && BreadboardNet.AreConnected(h, connection.HoleId, BreadboardRowCount)).ToList();
 
                     var bbCompPin = compPinCandidates.FirstOrDefault();
@@ -643,6 +685,7 @@
                         null));
                     usedHoles.Add(bbCompPin);
                     usedHoles.Add(breadboardPowerPin);
+                    TrackRailUsage(breadboardPowerPin);
                 }
 
                 {
@@ -656,7 +699,14 @@
                         arduino.X + RotateX(arduino.rotation, arduinoPin.x, arduinoPin.y) * ardScale,
                         arduino.Y + RotateY(arduino.rotation, arduinoPin.x, arduinoPin.y) * ardScale);
 
-                    string netId = BreadboardNet.GetNetId(holeId, BreadboardRowCount);
+                    string rawNetId = BreadboardNet.GetNetId(holeId, BreadboardRowCount);
+                    // Unify L/R power rails so a single Arduino 5V/GND pin connects to only one breadboard rail hole
+                    string netId = rawNetId switch
+                    {
+                        "RAIL_lplus" or "RAIL_rplus" => "RAIL_PLUS",
+                        "RAIL_lminus" or "RAIL_rminus" => "RAIL_MINUS",
+                        _ => rawNetId
+                    };
                     var wireKey = (arduino.localId, arduinoPinId, netId);
                     if (drawnArduinoWires.Contains(wireKey)) continue;
 
@@ -665,6 +715,8 @@
                     var netCandidates = availableHoles
                         .Where(h => !usedHoles.Contains(h) && !IsHoleBlockedByBody(h) && BreadboardNet.AreConnected(h, holeId, BreadboardRowCount))
                         .ToList();
+                    if (netCandidates.Count == 0)
+                        netCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && !IsHoleUnderDualColumnBody(h) && BreadboardNet.AreConnected(h, holeId, BreadboardRowCount)).ToList();
                     if (netCandidates.Count == 0)
                         netCandidates = availableHoles.Where(h => !usedHoles.Contains(h) && BreadboardNet.AreConnected(h, holeId, BreadboardRowCount)).ToList();
 
@@ -703,7 +755,44 @@
 
                     usedHoles.Add(arduinoHoleId);
                     drawnArduinoWires.Add(wireKey);
+                    TrackRailUsage(arduinoHoleId);
                 }
+            }
+        }
+
+        // Bridge left and right power rails on the breadboard when both sides are used
+        void AddRailBridge(string fromHole, string toHole, string color, string label)
+        {
+            if (usedHoles.Contains(fromHole) || usedHoles.Contains(toHole)) return;
+            var s = HolePt(fromHole);
+            var e = HolePt(toHole);
+            requests.Add(new WireRouteRequest(
+                color,
+                s,
+                e,
+                -1,
+                -1,
+                label,
+                ComputeBreadboardHoleExitDir(fromHole, s, e, isRail: true, inwardToBreadboard: true),
+                ComputeBreadboardHoleExitDir(toHole, e, s, isRail: true, inwardToBreadboard: true),
+                null,
+                true,
+                true,
+                null,
+                null));
+            usedHoles.Add(fromHole);
+            usedHoles.Add(toHole);
+        }
+
+        if (usedLPlus && usedRPlus) AddRailBridge("LPLUS_1", "RPLUS_1", "red", "5V Rail Bridge");
+        if (usedLMinus && usedRMinus) AddRailBridge("LMINUS_1", "RMINUS_1", "black", "GND Rail Bridge");
+
+        // Route off-board signal/I2C connections directly to the Arduino
+        foreach (var connection in connections)
+        {
+            if (!handledOriginalWires.Contains(connection))
+            {
+                requests.Add(CreateDirectWireRequest(connection, boxMap));
             }
         }
 
@@ -1083,6 +1172,14 @@
     private void ComponentSelection(MouseEventArgs e, KeyValuePair<int, ComponentInstance> c)
     {
         CloseAllContextMenus(c.Value.localId);
+
+        // Right-click always selects the component so its context menu acts on it
+        if (e.Button == 2)
+        {
+            Pages.Index.App!.SelectedComponent = c.Key;
+            return;
+        }
+
         targetFound = true;
         if (Pages.Index.App!.SelectedComponent < 0) //no previous selection
         {
@@ -1139,8 +1236,12 @@
     /// </summary>
     private void CanvasClick()
     {
-        Pages.Index.App!.SelectedComponent = -2;
-        CloseAllContextMenus();
+        // Clicks on a component or the breadboard bubble up here; only deselect on a real background click
+        if (!targetFound)
+        {
+            Pages.Index.App!.SelectedComponent = -2;
+            CloseAllContextMenus();
+        }
         targetFound = false;
     }
 
