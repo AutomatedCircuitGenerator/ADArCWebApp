@@ -1,22 +1,24 @@
-﻿@code {
+@code {
     //TODO i dont think this part should exist. you never direct connect a brushless motor
     [Parameter] public string speed { get; set; } = "";
     public static ElementPin[] pinInfo
     {
+        
+        //Not implemented at time of component repository switch
         get
         {
             return new ElementPin[]
             {
 
-				new ElementPin(name: "A", x: 78.566, y: 83.235, signals: new PinSignalInfo[]{ }, number: 1),
-				new ElementPin(name: "B", x: 79.947, y: 83.17, signals: new PinSignalInfo[] { }, number: 2),
-				new ElementPin(name: "C",  x: 81.27, y: 83.17, signals: new PinSignalInfo[] { }, number: 3)
+				//new ElementPin(name: "A", x: 78.566, y: 83.235, signals: new PinSignalInfo[]{ }, number: 1),
+				//new ElementPin(name: "B", x: 79.947, y: 83.17, signals: new PinSignalInfo[] { }, number: 2),
+				//new ElementPin(name: "C",  x: 81.27, y: 83.17, signals: new PinSignalInfo[] { }, number: 3)
             };
 
         }
     }
 
-    public static async void translate(ComponentInstance comp, long pinChangeCycle)
+    public static async Task translate(ComponentInstance comp, long pinChangeCycle)
     {
         bool pin = false;
 

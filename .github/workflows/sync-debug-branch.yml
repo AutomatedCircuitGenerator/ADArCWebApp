@@ -1,0 +1,25 @@
+name: Sync Debug PinCoordFinder Branch
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  sync-debug-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge master into AddDebugTool_PinCoordFinder
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin AddDebugTool_PinCoordFinder
+          git checkout -B AddDebugTool_PinCoordFinder origin/AddDebugTool_PinCoordFinder
+          git merge origin/master --no-edit
+          git push origin AddDebugTool_PinCoordFinder
