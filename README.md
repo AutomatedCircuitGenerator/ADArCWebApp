@@ -4,6 +4,9 @@ Navigate to `/ADArCWebApp/` for the webapp.
 
 ## Quick Guide: Adding Breadboard Support for a New Component
 
+> [!NOTE]
+> **Branching for New Components:** All future branches for adding new components or microcontrollers should be created from `AddDebugTool_PinCoordFinder` rather than `master` (since `master` is automatically synced into `AddDebugTool_PinCoordFinder`). This gives you built-in access to the **Pin Studio** debug tool (press `D`) while authoring `[ComponentPin]` coordinates. Remember to open PRs targeting `master` (or cherry-pick/omit any debug-only changes if needed—the debug tool itself stays on `AddDebugTool_PinCoordFinder`).
+
 ### 1. Ensure Accurate `[ComponentPin]` Coordinates
 * Every electrical pin on the component's `.razor` file must have `[ComponentPin(name, label, x, y, number: ...)]` in the component's unscaled SVG coordinate space (matching the `<svg viewBox="...">` / rendered width & height).
 * Pin coordinates along the header strip should reflect the physical header spacing (uniform spacing or integer multiples of the pitch for intentional gaps) so `BreadboardMountLayout.Compute` scales the component accurately to the breadboard's `14.4` px row pitch.
