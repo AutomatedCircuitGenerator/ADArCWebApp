@@ -1104,6 +1104,11 @@
     //generic continuous drag, whether or not there is a component.
     private void DragMiddle(MouseEventArgs e)
     {
+        if (Pages.Index.App?.DebugMode == true && Pages.Index.App.SelectedComponent > 0)
+        {
+            _ = Pages.Index.App.NotifyPinStudioMouseMoveAsync(e.ClientX, e.ClientY);
+        }
+
         foreach (var component in _componentReferences.Values)
         {
             component.HandleCanvasMouseMove(e);
@@ -1177,6 +1182,13 @@
         if (e.Button == 2)
         {
             Pages.Index.App!.SelectedComponent = c.Key;
+            return;
+        }
+
+        if (Pages.Index.App!.DebugMode && Pages.Index.App.SelectedComponent == c.Key)
+        {
+            targetFound = true;
+            _ = Pages.Index.App.NotifyPinStudioClickAsync(e.ClientX, e.ClientY);
             return;
         }
 

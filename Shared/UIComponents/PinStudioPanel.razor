@@ -1,0 +1,402 @@
+@using System.Globalization
+@using System.Text
+@inject IJSRuntime JsRuntime
+
+@if (DebugMode)
+{
+    <div class="pin-studio-panel" @onclick:stopPropagation="true" @onmousedown:stopPropagation="true" @onkeydown:stopPropagation="true">
+        <div class="pin-studio-header">
+            <div class="pin-studio-title">
+                <span class="pin-studio-badge">Pin Studio (D)</span>
+                <span class="pin-studio-comp">@(SelectedComponentId > 0 ? $"{ComponentName} (#{SelectedComponentId})" : "Select a component")</span>
+            </div>
+            <button class="pin-studio-close" title="Close Pin Studio (D)" @onclick="CloseAsync">✕</button>
+        </div>
+
+        @if (SelectedComponentId <= 0)
+        {
+            <div class="pin-studio-empty">
+                Click any component on the canvas to inspect its SVG and capture <code>[ComponentPin]</code> coordinates.
+            </div>
+        }
+        else
+        {
+            <div class="pin-studio-modes">
+                <button class="mode-btn @(Mode == CaptureMode.Auto ? "active" : "")" @onclick="() => SetModeAsync(CaptureMode.Auto)">Auto-Detect</button>
+                <button class="mode-btn @(Mode == CaptureMode.Click ? "active" : "")" @onclick="() => SetModeAsync(CaptureMode.Click)">Manual Click</button>
+                <button class="mode-btn @(Mode == CaptureMode.Strip ? "active" : "")" @onclick="() => SetModeAsync(CaptureMode.Strip)">2-Click Strip</button>
+            </div>
+
+            <div class="pin-studio-telemetry">
+                <span class="mono">SVG: @(LiveCoords.ok ? $"{LiveCoords.x:0.0}, {LiveCoords.y:0.0}" : "—")</span>
+                <span class="mono muted">@(LiveCoords.ok ? $"{LiveCoords.cssW:0.#}×{LiveCoords.cssH:0.#}" : "")</span>
+                <span class="pitch-badge">@ComputePitchSummary()</span>
+            </div>
+
+            <div class="pin-studio-actions">
+                @if (Mode == CaptureMode.Auto)
+                {
+                    <button class="action-btn primary" @onclick="ScanSvgAsync">Scan SVG Pads</button>
+                }
+                else if (Mode == CaptureMode.Click)
+                {
+                    <label class="snap-toggle">
+                        <input type="checkbox" @bind="_snapAxis" />
+                        <span>Snap X/Y (±2 px)</span>
+                    </label>
+                }
+                else if (Mode == CaptureMode.Strip)
+                {
+                    <span class="strip-status">@GetStripStatusText()</span>
+                }
+                <button class="action-btn" @onclick="ClearPinsAsync">Clear</button>
+            </div>
+
+            @if (Mode == CaptureMode.Strip)
+            {
+                <div class="strip-names-box">
+                    <label>Pin Names (Pin 1 → Pin N, comma-separated):</label>
+                    <input type="text" value="@_stripNames" @oninput="OnStripNamesChanged" placeholder="5V, gnd, sda, scl" />
+                </div>
+            }
+
+            <div class="pin-table-wrap">
+                @if (_pins.Count == 0)
+                {
+                    <div class="pin-studio-empty small">
+                        @(Mode == CaptureMode.Auto
+                            ? "Click 'Scan SVG Pads' to auto-detect circles/rects, or switch to Manual Click / 2-Click Strip."
+                            : Mode == CaptureMode.Click
+                                ? "Click pin pads on the selected component to record unscaled SVG coordinates."
+                                : "Click Pin 1, then click Pin N on the component to interpolate uniform pins.")
+                    </div>
+                }
+                else
+                {
+                    <table class="pin-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Name</th>
+                                <th>X</th>
+                                <th>Y</th>
+                                <th title="noBreadboard: true">noBB</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < _pins.Count; i++)
+                            {
+                                var idx = i;
+                                var pin = _pins[idx];
+                                <tr>
+                                    <td class="muted">@pin.Number</td>
+                                    <td>
+                                        <input class="pin-name-input"
+                                               value="@pin.Name"
+                                               @onchange="async e => { pin.Name = e.Value?.ToString() ?? pin.Name; pin.Label = pin.Name; await RefreshOverlayAsync(); }" />
+                                    </td>
+                                    <td class="mono">@pin.X.ToString("0.##", CultureInfo.InvariantCulture)</td>
+                                    <td class="mono">@pin.Y.ToString("0.##", CultureInfo.InvariantCulture)</td>
+                                    <td class="center">
+                                        <input type="checkbox"
+                                               checked="@pin.NoBreadboard"
+                                               @onchange="async e => { pin.NoBreadboard = (bool)(e.Value ?? false); await RefreshOverlayAsync(); }" />
+                                    </td>
+                                    <td>
+                                        <button class="del-btn" title="Remove" @onclick="() => RemovePinAsync(idx)">✕</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+
+            <div class="code-box">
+                <div class="code-header">
+                    <span>Generated <code>.razor</code> Attributes</span>
+                    <button class="action-btn primary" @onclick="CopyCodeAsync">@(_copied ? "Copied!" : "Copy C#")</button>
+                </div>
+                <pre>@GenerateCSharp()</pre>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    public enum CaptureMode { Auto, Click, Strip }
+
+    [Parameter] public bool DebugMode { get; set; }
+    [Parameter] public int SelectedComponentId { get; set; } = -1;
+    [Parameter] public string ComponentName { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private CaptureMode Mode { get; set; } = CaptureMode.Auto;
+    private readonly List<PinEntry> _pins = new();
+    private SvgCoordResult LiveCoords { get; set; } = new();
+    private bool _snapAxis = true;
+    private bool _copied;
+    private string _stripNames = "vcc, gnd, sda, scl";
+    private (double x, double y)? _stripP1;
+    private (double x, double y)? _stripPN;
+    private int _lastComponentId = -1;
+
+    private sealed class PinEntry
+    {
+        public int Number { get; set; }
+        public string Name { get; set; } = "";
+        public string Label { get; set; } = "";
+        public double X { get; set; }
+        public double Y { get; set; }
+        public bool NoBreadboard { get; set; }
+    }
+
+    public sealed class SvgCoordResult
+    {
+        public bool ok { get; set; }
+        public double x { get; set; }
+        public double y { get; set; }
+        public double vbW { get; set; }
+        public double vbH { get; set; }
+        public double cssW { get; set; }
+        public double cssH { get; set; }
+    }
+
+    public sealed class DetectedPad
+    {
+        public double x { get; set; }
+        public double y { get; set; }
+        public string id { get; set; } = "";
+        public string tag { get; set; } = "";
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!DebugMode)
+        {
+            await JsRuntime.InvokeVoidAsync("pinStudio.clearOverlay", _lastComponentId);
+            return;
+        }
+
+        if (SelectedComponentId != _lastComponentId)
+        {
+            await JsRuntime.InvokeVoidAsync("pinStudio.clearOverlay", _lastComponentId);
+            _lastComponentId = SelectedComponentId;
+            _pins.Clear();
+            _stripP1 = null;
+            _stripPN = null;
+            LiveCoords = new();
+            if (SelectedComponentId > 0 && Mode == CaptureMode.Auto)
+            {
+                await ScanSvgAsync();
+            }
+        }
+    }
+
+    public async Task HandleMouseMoveAsync(double clientX, double clientY)
+    {
+        if (!DebugMode || SelectedComponentId <= 0) return;
+        LiveCoords = await JsRuntime.InvokeAsync<SvgCoordResult>("pinStudio.getSvgCoords", SelectedComponentId, clientX, clientY);
+        StateHasChanged();
+    }
+
+    public async Task HandleCanvasClickAsync(double clientX, double clientY)
+    {
+        if (!DebugMode || SelectedComponentId <= 0) return;
+        var pt = await JsRuntime.InvokeAsync<SvgCoordResult>("pinStudio.getSvgCoords", SelectedComponentId, clientX, clientY);
+        if (!pt.ok) return;
+
+        if (Mode == CaptureMode.Auto)
+        {
+            var existingIdx = _pins.FindIndex(p =>
+            {
+                double dx = p.X - pt.x;
+                double dy = p.Y - pt.y;
+                return Math.Sqrt(dx * dx + dy * dy) < 3.0;
+            });
+            if (existingIdx >= 0)
+            {
+                _pins.RemoveAt(existingIdx);
+            }
+            else
+            {
+                int n = _pins.Count + 1;
+                _pins.Add(new PinEntry { Number = n, Name = $"pin{n}", Label = $"pin{n}", X = pt.x, Y = pt.y });
+            }
+            Renumber();
+        }
+        else if (Mode == CaptureMode.Click)
+        {
+            double x = pt.x;
+            double y = pt.y;
+            if (_snapAxis && _pins.Count > 0)
+            {
+                var prev = _pins[^1];
+                if (Math.Abs(y - prev.Y) <= 2.0) y = prev.Y;
+                if (Math.Abs(x - prev.X) <= 2.0) x = prev.X;
+            }
+            int n = _pins.Count + 1;
+            _pins.Add(new PinEntry { Number = n, Name = $"pin{n}", Label = $"pin{n}", X = x, Y = y });
+        }
+        else if (Mode == CaptureMode.Strip)
+        {
+            if (_stripP1 == null || (_stripP1 != null && _stripPN != null))
+            {
+                _stripP1 = (pt.x, pt.y);
+                _stripPN = null;
+            }
+            else
+            {
+                _stripPN = (pt.x, pt.y);
+                RecomputeStrip();
+            }
+        }
+
+        await RefreshOverlayAsync();
+        StateHasChanged();
+    }
+
+    private async Task SetModeAsync(CaptureMode mode)
+    {
+        Mode = mode;
+        _stripP1 = null;
+        _stripPN = null;
+        if (mode == CaptureMode.Auto && _pins.Count == 0 && SelectedComponentId > 0)
+        {
+            await ScanSvgAsync();
+        }
+        await RefreshOverlayAsync();
+    }
+
+    private async Task ScanSvgAsync()
+    {
+        if (SelectedComponentId <= 0) return;
+        var pads = await JsRuntime.InvokeAsync<DetectedPad[]>("pinStudio.detectPads", SelectedComponentId);
+        _pins.Clear();
+        for (int i = 0; i < pads.Length; i++)
+        {
+            string name = string.IsNullOrWhiteSpace(pads[i].id) ? $"pin{i + 1}" : pads[i].id;
+            _pins.Add(new PinEntry
+            {
+                Number = i + 1,
+                Name = name,
+                Label = name,
+                X = pads[i].x,
+                Y = pads[i].y
+            });
+        }
+        await RefreshOverlayAsync();
+    }
+
+    private async Task OnStripNamesChanged(ChangeEventArgs e)
+    {
+        _stripNames = e.Value?.ToString() ?? "";
+        if (_stripP1 != null && _stripPN != null)
+        {
+            RecomputeStrip();
+            await RefreshOverlayAsync();
+        }
+    }
+
+    private void RecomputeStrip()
+    {
+        if (_stripP1 == null || _stripPN == null) return;
+        var names = _stripNames.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        int count = Math.Max(2, names.Length);
+        _pins.Clear();
+        for (int i = 0; i < count; i++)
+        {
+            double t = i / (double)(count - 1);
+            string name = i < names.Length ? names[i] : $"pin{i + 1}";
+            double x = Math.Round(_stripP1.Value.x + (_stripPN.Value.x - _stripP1.Value.x) * t, 2);
+            double y = Math.Round(_stripP1.Value.y + (_stripPN.Value.y - _stripP1.Value.y) * t, 2);
+            _pins.Add(new PinEntry { Number = i + 1, Name = name, Label = name, X = x, Y = y });
+        }
+    }
+
+    private async Task RemovePinAsync(int idx)
+    {
+        if (idx < 0 || idx >= _pins.Count) return;
+        _pins.RemoveAt(idx);
+        Renumber();
+        await RefreshOverlayAsync();
+    }
+
+    private async Task ClearPinsAsync()
+    {
+        _pins.Clear();
+        _stripP1 = null;
+        _stripPN = null;
+        await RefreshOverlayAsync();
+    }
+
+    private void Renumber()
+    {
+        for (int i = 0; i < _pins.Count; i++) _pins[i].Number = i + 1;
+    }
+
+    private async Task RefreshOverlayAsync()
+    {
+        if (!DebugMode || SelectedComponentId <= 0) return;
+        var payload = _pins.Select(p => new { number = p.Number, x = p.X, y = p.Y, noBreadboard = p.NoBreadboard }).ToArray();
+        object? p1Obj = _stripP1 != null && _stripPN == null ? new { x = _stripP1.Value.x, y = _stripP1.Value.y } : null;
+        await JsRuntime.InvokeVoidAsync("pinStudio.highlightPins", SelectedComponentId, payload, p1Obj);
+    }
+
+    private async Task CloseAsync()
+    {
+        await JsRuntime.InvokeVoidAsync("pinStudio.clearOverlay", SelectedComponentId);
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task CopyCodeAsync()
+    {
+        await JsRuntime.InvokeVoidAsync("pinStudio.copyText", GenerateCSharp());
+        _copied = true;
+        StateHasChanged();
+        await Task.Delay(1200);
+        _copied = false;
+        StateHasChanged();
+    }
+
+    private string GetStripStatusText()
+    {
+        if (_stripP1 == null) return "Click Pin 1 on SVG";
+        if (_stripPN == null) return $"P1: ({_stripP1.Value.x:0.#}, {_stripP1.Value.y:0.#}) → Click Pin N";
+        return $"P1→PN interpolated ({_pins.Count} pins)";
+    }
+
+    private string ComputePitchSummary()
+    {
+        if (_pins.Count < 2) return "Pitch: —";
+        var deltas = new List<double>();
+        for (int i = 1; i < _pins.Count; i++)
+        {
+            double dx = _pins[i].X - _pins[i - 1].X;
+            double dy = _pins[i].Y - _pins[i - 1].Y;
+            double d = Math.Sqrt(dx * dx + dy * dy);
+            if (d > 0.5 && d < 35.0) deltas.Add(d);
+        }
+        if (deltas.Count == 0) return "Pitch: —";
+        double avg = deltas.Average();
+        double maxDev = deltas.Max(d => Math.Abs(d - avg));
+        return maxDev < 0.25
+            ? $"✓ Pitch: {avg.ToString("0.00", CultureInfo.InvariantCulture)} px"
+            : $"⚠ Jitter: ±{maxDev.ToString("0.00", CultureInfo.InvariantCulture)} px";
+    }
+
+    private string GenerateCSharp()
+    {
+        if (_pins.Count == 0) return "// Record pins to generate [ComponentPin] attributes";
+        var sb = new StringBuilder();
+        foreach (var p in _pins)
+        {
+            string xStr = p.X.ToString("0.##", CultureInfo.InvariantCulture);
+            string yStr = p.Y.ToString("0.##", CultureInfo.InvariantCulture);
+            string noBb = p.NoBreadboard ? ", noBreadboard: true" : "";
+            sb.AppendLine($"@attribute [ComponentPin(\"{p.Name}\", \"{p.Label}\", {xStr}, {yStr}, number: {p.Number}{noBb})]");
+        }
+        return sb.ToString().TrimEnd();
+    }
+}

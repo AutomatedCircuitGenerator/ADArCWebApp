@@ -222,6 +222,11 @@
                 </div>
             </div>
         </Modal>
+        <PinStudioPanel @ref="_pinStudio"
+                        DebugMode="@DebugMode"
+                        SelectedComponentId="@SelectedComponent"
+                        ComponentName="@GetSelectedComponentName()"
+                        OnClose="() => DebugMode = false" />
     </div>
     <div class="page-content" @onmousedown="CheckForCardDrag" @onmousemove="DragCardIfPossible" @onmouseup="async (e) => { await AddToCanvasIfNecessary(e, true); }">
         <div class="main-canvas" tabindex="0" @onkeydown="HandleKeyPress" @ref="_mainCanvasContainer">
@@ -1366,11 +1371,26 @@
         if (IsRunning) return;
         if (e.Key == "z" && e.CtrlKey) Undo();
         else if (e.Key == "y" && e.CtrlKey) Redo();
+        else if (e.Key is "d" or "D") { DebugMode = !DebugMode; return; }
         // 1 is the arduino, -2 is the canvas or -1 is null (no component) -3 is breadboard
         if ((e.Key is not ("Backspace" or "Delete")) || SelectedComponent == -2 || SelectedComponent == -3 || SelectedComponent == -1 || SelectedComponent == 1) return;
         _ = RemoveComp(false, true);
         SelectedComponent = -1;
     }
+
+    public bool DebugMode { get; set; }
+    private PinStudioPanel? _pinStudio;
+
+    private string GetSelectedComponentName() =>
+        SelectedComponent > 0 && Comps.TryGetValue(SelectedComponent, out var comp)
+            ? comp.Data.name
+            : "";
+
+    public Task NotifyPinStudioMouseMoveAsync(double clientX, double clientY) =>
+        _pinStudio?.HandleMouseMoveAsync(clientX, clientY) ?? Task.CompletedTask;
+
+    public Task NotifyPinStudioClickAsync(double clientX, double clientY) =>
+        _pinStudio?.HandleCanvasClickAsync(clientX, clientY) ?? Task.CompletedTask;
 
     //progress bar
     public double LoadingProgress;
