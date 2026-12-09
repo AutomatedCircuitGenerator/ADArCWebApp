@@ -1,0 +1,251 @@
+.pin-studio-panel {
+    position: fixed;
+    top: 64px;
+    right: 16px;
+    width: 380px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 84px);
+    background: #18181b;
+    color: #f4f4f5;
+    border: 1px solid #3f3f46;
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    z-index: 9500;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    font-size: 12px;
+    overflow-y: auto;
+}
+
+.pin-studio-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #27272a;
+    padding-bottom: 8px;
+}
+
+.pin-studio-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pin-studio-badge {
+    background: #2563eb;
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.pin-studio-comp {
+    color: #d4d4d8;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pin-studio-close {
+    background: transparent;
+    border: none;
+    color: #a1a1aa;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+}
+
+.pin-studio-close:hover {
+    color: #fff;
+}
+
+.pin-studio-modes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+}
+
+.mode-btn {
+    background: #27272a;
+    color: #d4d4d8;
+    border: 1px solid #3f3f46;
+    border-radius: 5px;
+    padding: 5px 6px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.mode-btn.active {
+    background: #2563eb;
+    color: #fff;
+    border-color: #3b82f6;
+}
+
+.pin-studio-telemetry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: #09090b;
+    border: 1px solid #27272a;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+}
+
+.pin-studio-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.action-btn {
+    background: #27272a;
+    color: #e4e4e7;
+    border: 1px solid #3f3f46;
+    border-radius: 5px;
+    padding: 4px 10px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.action-btn.primary {
+    background: #2563eb;
+    color: #fff;
+    border-color: #3b82f6;
+}
+
+.snap-toggle {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #d4d4d8;
+    cursor: pointer;
+}
+
+.strip-status {
+    color: #38bdf8;
+    font-size: 11px;
+}
+
+.strip-names-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.strip-names-box label {
+    color: #a1a1aa;
+    font-size: 11px;
+}
+
+.strip-names-box input {
+    background: #09090b;
+    color: #f4f4f5;
+    border: 1px solid #3f3f46;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-family: monospace;
+    font-size: 11px;
+}
+
+.pin-table-wrap {
+    max-height: 170px;
+    overflow-y: auto;
+    border: 1px solid #27272a;
+    border-radius: 6px;
+    background: #09090b;
+}
+
+.pin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+.pin-table th, .pin-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid #18181b;
+    text-align: left;
+}
+
+.pin-table th {
+    color: #a1a1aa;
+    background: #18181b;
+    position: sticky;
+    top: 0;
+}
+
+.pin-name-input {
+    width: 72px;
+    background: #18181b;
+    color: #f4f4f5;
+    border: 1px solid #3f3f46;
+    border-radius: 4px;
+    padding: 2px 4px;
+    font-family: monospace;
+    font-size: 11px;
+}
+
+.del-btn {
+    background: transparent;
+    border: none;
+    color: #71717a;
+    cursor: pointer;
+}
+
+.del-btn:hover {
+    color: #ef4444;
+}
+
+.code-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #a1a1aa;
+}
+
+.code-box pre {
+    margin: 0;
+    background: #09090b;
+    border: 1px solid #27272a;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: monospace;
+    font-size: 11px;
+    color: #a5f3fc;
+    max-height: 140px;
+    overflow: auto;
+    white-space: pre;
+}
+
+.pin-studio-empty {
+    padding: 12px;
+    color: #a1a1aa;
+    text-align: center;
+    line-height: 1.4;
+}
+
+.pin-studio-empty.small {
+    padding: 8px;
+    font-size: 11px;
+}
+
+.mono { font-family: monospace; }
+.muted { color: #a1a1aa; }
+.center { text-align: center; }
+.pitch-badge { color: #4ade80; font-family: monospace; }
