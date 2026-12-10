@@ -1,7 +1,8 @@
 @using System.Reflection
+@using System.Globalization
 @inject IJSRuntime JsRuntime
 
-<div @ref="_wrapperRef" class="comp-wrapper @(BorderClasses())" @oncontextmenu:preventDefault="true" @onclick="handleClick" @oncontextmenu="RightClick" @onmouseenter="() => enableBorder = true" @onmouseleave="() => enableBorder = false" @onmousedown="DragStart" @onmouseup="DragEnd" @onmousemove="DragProgress" style="top:@(RenderY)px; left:@(RenderX)px; position:@(posAbsolute ? "absolute" : "relative"); transform: scale(@(EffectiveScale)); transform-origin:@(posAbsolute ? "top left" : "center center"); rotate: @(EffectiveRotation * 90)deg">
+<div @ref="_wrapperRef" class="comp-wrapper @(BorderClasses())" @oncontextmenu:preventDefault="true" @onclick="handleClick" @oncontextmenu="RightClick" @onmouseenter="() => enableBorder = true" @onmouseleave="() => enableBorder = false" @onmousedown="DragStart" @onmouseup="DragEnd" @onmousemove="DragProgress" style="top:@((RenderY - GuideLiftY * zoomFactor).ToString(CultureInfo.InvariantCulture))px; left:@(RenderX.ToString(CultureInfo.InvariantCulture))px; position:@(posAbsolute ? "absolute" : "relative"); transform: scale(@(EffectiveScale.ToString(CultureInfo.InvariantCulture))); transform-origin:@(posAbsolute ? "top left" : "center center"); rotate: @(EffectiveRotation * 90)deg; opacity: @(GuideOpacity.ToString(CultureInfo.InvariantCulture)); transition: opacity 0.25s ease, top 0.3s ease;">
     <div id="component-@individualData.localId">
         <DynamicComponent @ref="_componentRef" Type="individualData.Data.compType" Parameters="individualData.GetPropsAsParams()"></DynamicComponent>
     </div>
@@ -184,6 +185,8 @@
     [Parameter] public int BreadboardRot { get; set; } = 0;
     [Parameter] public bool ShowBreadboard { get; set; } = false;
     [Parameter] public double BreadboardPinScale { get; set; } = 1.0;
+    [Parameter] public double GuideOpacity { get; set; } = 1.0;
+    [Parameter] public double GuideLiftY { get; set; } = 0.0;
     [Parameter] public EventCallback<(ComponentData data, double w, double h)> OnSvgMeasured { get; set; }
 
     private ElementReference _wrapperRef;

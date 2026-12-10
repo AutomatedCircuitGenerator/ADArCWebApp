@@ -1,4 +1,4 @@
-﻿.canvas-container {
+.canvas-container {
     width: 100%;
     height: 100%;
     display: grid;
@@ -124,4 +124,39 @@ line {
     to {
         stroke-dashoffset: var(--dash-offset);
     }
+}
+
+.guide-pin-hitbox {
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.guide-pin-hitbox:hover .guide-pin-hover {
+    opacity: 0.45 !important;
+}
+
+@keyframes guidePulseRing {
+    0% { transform: scale(1); opacity: 0.95; }
+    70% { transform: scale(1.95); opacity: 0; }
+    100% { transform: scale(1.95); opacity: 0; }
+}
+
+.guide-pin-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: guidePulseRing 1.4s ease-out infinite;
+}
+
+@keyframes guideMountBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(4px); }
+}
+
+.guide-mount-arrow {
+    animation: guideMountBounce 1.1s ease-in-out infinite;
+}
+
+.guide-ghost-wire {
+    stroke-dasharray: 8 6;
+    animation: marching-forward 0.9s linear infinite;
 }

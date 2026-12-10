@@ -1,5 +1,7 @@
 @using System.Security.AccessControl
 @using System.Text
+@using System.Globalization
+@using ADArCWebApp.Shared.WiringGuide
 @inject BoardService BoardService
 <div class="canvas-container" style="--connection-display: @(ShowBreadboard ? "none" : "inline");" @onmousemove="DragMiddle" @onclick="CanvasClick" @onmousedown="DragStart" @onmouseup="DragEnd" @onwheel="UpdZoom" @onmouseenter="handleMouseEnter" @onmouseleave="() => { _dragging = false; handleMouseLeave.InvokeAsync(); foreach (var component in _componentReferences.Values) { component.EndEnvSettingsDrag(); } }">
     @if (ShowBreadboard)
@@ -49,6 +51,8 @@
                               ShowBreadboard="@ShowBreadboard"
                               BreadboardPinScale="@c.Value.BreadboardPinScale"
                               OnSvgMeasured="@OnComponentSvgMeasured"
+                              GuideOpacity="@GetComponentGuideOpacity(c.Value)"
+                              GuideLiftY="@GetComponentGuideLiftY(c.Value)"
                               BreadBoard_X="@(BreadboardZoomX + rotCompX * zoomFactor)"
                               BreadBoard_Y="@(BreadboardZoomY + rotCompY * zoomFactor)"
                               individualData=@c.Value DragStart="e => DragComponentStart(e, c)"
@@ -56,27 +60,42 @@
         }
         else
         {
-            <VaryingComponent Transform="transform" @ref="_componentReferences[c.Key]" CanvasClick="CanvasClick" CancelDrag="CancelDrag" forceBorder="c.Key == Pages.Index.App!.SelectedComponent" handleClick="e => ComponentSelection(e, c)" objId=@(c.Value.GlobalId) ShowBreadboard="@ShowBreadboard" OnSvgMeasured="@OnComponentSvgMeasured" individualData=@c.Value DragStart="e => DragComponentStart(e, c)" DragEnd="DragComponentEnd" zoomFactor="@zoomFactor"></VaryingComponent>
+            <VaryingComponent Transform="transform" @ref="_componentReferences[c.Key]" CanvasClick="CanvasClick" CancelDrag="CancelDrag" forceBorder="c.Key == Pages.Index.App!.SelectedComponent" handleClick="e => ComponentSelection(e, c)" objId=@(c.Value.GlobalId) ShowBreadboard="@ShowBreadboard" OnSvgMeasured="@OnComponentSvgMeasured" GuideOpacity="@GetComponentGuideOpacity(c.Value)" GuideLiftY="@GetComponentGuideLiftY(c.Value)" individualData=@c.Value DragStart="e => DragComponentStart(e, c)" DragEnd="DragComponentEnd" zoomFactor="@zoomFactor"></VaryingComponent>
         }
     }
     
     
     <svg viewBox="0 0 @(Pages.Index.DefaultScreenWidth * Pages.Index.CurrentWidthRatio) @(Pages.Index.DefaultScreenHeight * Pages.Index.CurrentHeightRatio - 50)" xmlns="http://www.w3.org/2000/svg">
+        @if (IsGuideEngaged && ShowBreadboard && ActiveWiringStep != null && ActiveWiringStep.Kind != WiringStepKind.Summary)
+        {
+            @foreach (var strip in GetHighlightedBreadboardStrips(ActiveWiringStep))
+            {
+                <line x1="@strip.x1" y1="@strip.y1" x2="@strip.x2" y2="@strip.y2"
+                      stroke="@strip.color" stroke-width="@(13 * zoomFactor)"
+                      stroke-linecap="round" opacity="0.45" />
+            }
+        }
         @foreach (var line in GetAllGridLines(ConnLines))
         {
             if (line.Segments.Count == 0) continue;
-            var highlighted = _target.Value?.localId == line.FromId && line.FromId == Pages.Index.App!.SelectedComponent;
-            var pathData = WireRouter.BuildPathData(line.Segments, 8.0 * zoomFactor);
-            <g class="wire" style="--dash-size:@(7 * zoomFactor)px; --dash-offset:@(14 * zoomFactor)px;">
+            var guideStyle = GetWireGuideStyle(line.Tooltip);
+            if (!guideStyle.Visible) continue;
+
+            var highlighted = (!IsGuideEngaged && _target.Value?.localId == line.FromId && line.FromId == Pages.Index.App!.SelectedComponent)
+                              || guideStyle.IsActive;
+            var pathData = line.PathData;
+            double wireStroke = (guideStyle.IsActive ? 4.2 : (IsGuideEngaged ? 2.8 : 3.0)) * zoomFactor;
+            string opacityStr = guideStyle.Opacity.ToString(CultureInfo.InvariantCulture);
+            <g class="wire" style="--dash-size:@(7 * zoomFactor)px; --dash-offset:@(14 * zoomFactor)px; opacity: @opacityStr;">
                 <path class="hover-outline hover-outline-a"
-                      d="@WireRouter.BorderPathData(pathData, -1.5 * zoomFactor)"
+                      d="@line.BorderPathA"
                       stroke-width="@(3 * zoomFactor)"
                       fill="none"
                       style="--glow:@line.Color">
                     <title>@line.Tooltip</title>
                 </path>
                 <path class="hover-outline hover-outline-b"
-                      d="@WireRouter.BorderPathData(pathData, 1.5 * zoomFactor)"
+                      d="@line.BorderPathB"
                       stroke-width="@(3 * zoomFactor)"
                       fill="none"
                       style="--glow:@line.Color">
@@ -100,15 +119,64 @@
                 }
                 <path d="@pathData"
                       stroke="@line.Color"
-                      stroke-width="@(3 * zoomFactor)"
+                      stroke-width="@wireStroke"
                       fill="none"
                       stroke-linejoin="round"
-                      class="segment @(highlighted ? "highlighted" : "")"
+                      class="segment @(highlighted ? "highlighted" : "") @(guideStyle.IsGhostHint ? "guide-ghost-wire" : "")"
                       style="--glow:@line.Color">
                     <title>@line.Tooltip</title>
                 </path>
                 <circle class="node @(highlighted ? "highlighted" : "")" cx="@line.Segments.Last().X2" cy="@line.Segments.Last().Y2" r="@(3 * zoomFactor)" fill="@line.Color"></circle>
             </g>
+        }
+
+        @if (IsGuideEngaged && ActiveWiringStep != null && ActiveWiringStep.Kind != WiringStepKind.Summary)
+        {
+            if (ShowBreadboard && ActiveWiringStep.Kind == WiringStepKind.Mount && ActiveWiringStep.MountTargets.Count > 0)
+            {
+                bool mountHint = GuidePracticeMode && GuideHintVisible;
+                string arrowStroke = mountHint ? "#f59e0b" : "#0284c7";
+                string fillDot = mountHint ? "#fbbf24" : "#0ea5e9";
+                double pulseRadius = (mountHint ? 9.5 : 7.0) * zoomFactor;
+                @for (int tIdx = 0; tIdx < ActiveWiringStep.MountTargets.Count; tIdx++)
+                {
+                    var target = ActiveWiringStep.MountTargets[tIdx];
+                    var h = ZoomCoord((target.HoleCoordWorld.X, target.HoleCoordWorld.Y));
+                    double labelOffsetY = (tIdx % 2 == 0 ? 15 : 29) * zoomFactor;
+                    <g class="@(GuidePracticeMode ? "guide-pin-hitbox" : "")" @onclick:stopPropagation="true" @onclick="() => OnPracticeMountClick.InvokeAsync()">
+                        <line x1="@h.x" y1="@(h.y - 22 * zoomFactor)" x2="@h.x" y2="@(h.y - 6 * zoomFactor)"
+                              stroke="@arrowStroke" stroke-width="@((mountHint ? 2.6 : 2.0) * zoomFactor)" stroke-dasharray="@(4 * zoomFactor) @(3 * zoomFactor)" class="guide-mount-arrow" />
+                        <circle cx="@h.x" cy="@h.y" r="@pulseRadius" fill="none" stroke="@arrowStroke" stroke-width="@((mountHint ? 2.6 : 2.0) * zoomFactor)" class="guide-pin-pulse" />
+                        <circle cx="@h.x" cy="@h.y" r="@(4.2 * zoomFactor)" fill="@fillDot" stroke="white" stroke-width="@(1.4 * zoomFactor)" />
+                        <rect x="@(h.x - 22 * zoomFactor)" y="@(h.y + labelOffsetY - 10 * zoomFactor)" width="@(44 * zoomFactor)" height="@(14 * zoomFactor)" rx="@(4 * zoomFactor)" fill="#0f172a" opacity="0.88" />
+                        <text x="@h.x" y="@(h.y + labelOffsetY)" text-anchor="middle" fill="white" font-size="@(8.5 * zoomFactor)" font-family="monospace" font-weight="bold">@target.Label</text>
+                    </g>
+                }
+            }
+            else if (ActiveWiringStep.FromWorld.HasValue && ActiveWiringStep.ToWorld.HasValue)
+            {
+                var fp = ZoomCoord((ActiveWiringStep.FromWorld.Value.X, ActiveWiringStep.FromWorld.Value.Y));
+                var tp = ZoomCoord((ActiveWiringStep.ToWorld.Value.X, ActiveWiringStep.ToWorld.Value.Y));
+                string stepColor = ActiveWiringStep.Color;
+                <g class="@(GuidePracticeMode ? "guide-pin-hitbox" : "")" @onclick:stopPropagation="true" @onclick='() => OnPracticePinClick.InvokeAsync("from")'>
+                    <circle cx="@fp.x" cy="@fp.y" r="@(12 * zoomFactor)" fill="@stepColor" opacity="0" class="guide-pin-hover" />
+                    <circle cx="@fp.x" cy="@fp.y" r="@(8 * zoomFactor)" fill="none" stroke="@stepColor" stroke-width="@(2.4 * zoomFactor)" class="guide-pin-pulse" />
+                    <circle cx="@fp.x" cy="@fp.y" r="@(4.8 * zoomFactor)" fill="@(GuidePracticeSelectedStart ? "#10b981" : stepColor)" stroke="white" stroke-width="@(1.5 * zoomFactor)" />
+                    <g pointer-events="none" transform="translate(@((fp.x + 10 * zoomFactor).ToString(CultureInfo.InvariantCulture)), @((fp.y - 14 * zoomFactor).ToString(CultureInfo.InvariantCulture)))">
+                        <circle cx="0" cy="0" r="@(8 * zoomFactor)" fill="#1f2933" stroke="white" stroke-width="@(1.4 * zoomFactor)" />
+                        <text x="0" y="@(3.2 * zoomFactor)" text-anchor="middle" fill="white" font-size="@(9.5 * zoomFactor)" font-weight="bold">1</text>
+                    </g>
+                </g>
+                <g class="@(GuidePracticeMode ? "guide-pin-hitbox" : "")" @onclick:stopPropagation="true" @onclick='() => OnPracticePinClick.InvokeAsync("to")'>
+                    <circle cx="@tp.x" cy="@tp.y" r="@(12 * zoomFactor)" fill="@stepColor" opacity="0" class="guide-pin-hover" />
+                    <circle cx="@tp.x" cy="@tp.y" r="@(8 * zoomFactor)" fill="none" stroke="@stepColor" stroke-width="@(2.4 * zoomFactor)" class="guide-pin-pulse" />
+                    <circle cx="@tp.x" cy="@tp.y" r="@(4.8 * zoomFactor)" fill="@stepColor" stroke="white" stroke-width="@(1.5 * zoomFactor)" />
+                    <g pointer-events="none" transform="translate(@((tp.x + 10 * zoomFactor).ToString(CultureInfo.InvariantCulture)), @((tp.y - 14 * zoomFactor).ToString(CultureInfo.InvariantCulture)))">
+                        <circle cx="0" cy="0" r="@(8 * zoomFactor)" fill="#526f8a" stroke="white" stroke-width="@(1.4 * zoomFactor)" />
+                        <text x="0" y="@(3.2 * zoomFactor)" text-anchor="middle" fill="white" font-size="@(9.5 * zoomFactor)" font-weight="bold">2</text>
+                    </g>
+                </g>
+            }
         }
     </svg>
 
@@ -125,6 +193,19 @@
 
     [Parameter]
     public EventCallback<(ComponentData data, double w, double h)> OnComponentSvgMeasured { get; set; }
+
+    [Parameter] public bool WiringGuideActive { get; set; }
+    [Parameter] public bool GuideStarted { get; set; }
+    [Parameter] public WiringStep? ActiveWiringStep { get; set; }
+    private bool IsGuideEngaged => WiringGuideActive && GuideStarted;
+    [Parameter] public IReadOnlyList<WiringStep>? GuideSteps { get; set; }
+    [Parameter] public int GuideStepIndex { get; set; }
+    [Parameter] public bool GuidePracticeMode { get; set; }
+    [Parameter] public bool GuidePracticeSelectedStart { get; set; }
+    [Parameter] public bool GuideHintVisible { get; set; }
+    [Parameter] public HashSet<int>? GuidePracticeCompleted { get; set; }
+    [Parameter] public EventCallback<string> OnPracticePinClick { get; set; }
+    [Parameter] public EventCallback OnPracticeMountClick { get; set; }
 
     public int BreadboardRot;
     public MainCanvas()
@@ -192,10 +273,17 @@
         int ToId,
         string Tooltip,
         List<WireSegment> Segments,
-        List<WirePoint> Junctions);
+        List<WirePoint> Junctions,
+        string PathData,
+        string BorderPathA,
+        string BorderPathB);
+
+    public string CurrentRouteSignature => ComputeRouteSignature(ConnLines);
 
     private string? _cachedRouteSig;
     private List<WireRouteResult>? _cachedWorldRoutes;
+    private string? _cachedZoomKey;
+    private List<GridLine>? _cachedZoomedGridLines;
 
     private string ComputeRouteSignature(List<InstanceConnection> connections)
     {
@@ -277,9 +365,14 @@
             routed = WireRouter.RouteAll(requests, worldBoxes, occupiedHoleCoords, breadboardSoftBox);
             _cachedRouteSig = sig;
             _cachedWorldRoutes = routed;
+            _cachedZoomKey = null;
         }
 
-        return routed.Select(r =>
+        string zoomKey = $"{sig}|{zoomFactor:F4}|{transform.translate.x:F2}|{transform.translate.y:F2}";
+        if (_cachedZoomedGridLines != null && _cachedZoomKey == zoomKey)
+            return _cachedZoomedGridLines;
+
+        _cachedZoomedGridLines = routed.Select(r =>
         {
             var zSegs = r.Segments.Select(s =>
             {
@@ -294,8 +387,13 @@
             }).ToList();
             var zs = ZoomCoord((r.Start.X, r.Start.Y));
             var ze = ZoomCoord((r.End.X, r.End.Y));
-            return new GridLine(r.Color, zs, ze, r.FromId, r.ToId, r.Tooltip, zSegs, zJuncs);
+            string pathData = zSegs.Count > 0 ? WireRouter.BuildPathData(zSegs, 8.0 * zoomFactor) : "";
+            string borderA = zSegs.Count > 0 ? WireRouter.BorderPathData(pathData, -1.5 * zoomFactor) : "";
+            string borderB = zSegs.Count > 0 ? WireRouter.BorderPathData(pathData, 1.5 * zoomFactor) : "";
+            return new GridLine(r.Color, zs, ze, r.FromId, r.ToId, r.Tooltip, zSegs, zJuncs, pathData, borderA, borderB);
         }).ToList();
+        _cachedZoomKey = zoomKey;
+        return _cachedZoomedGridLines;
     }
 
     private CardinalDir ComputeComponentPinExitDir(ComponentInstance comp, WirePoint pinCoord, WireObstacle? compBox, WirePoint targetCoord)
@@ -1053,6 +1151,130 @@
         var (holeX, holeY) = BreadboardHoleCoordinates.GetCenter(holeId, BreadboardRowCount);
         var (rotHoleX, rotHoleY) = RotateAroundBreadboardCenter(BreadboardRot, holeX, holeY);
         return (BreadboardX + rotHoleX, BreadboardY + rotHoleY);
+    }
+
+    public List<WiringStep> GetWiringGuideSteps()
+    {
+        try
+        {
+            GetAllGridLines(ConnLines);
+            var routes = _cachedWorldRoutes ?? [];
+            return WiringGuideBuilder.BuildSteps(
+                comps,
+                ConnLines,
+                routes,
+                ShowBreadboard,
+                BreadboardRowCount,
+                holeId =>
+                {
+                    var p = GetBreadboardHoleCanvasCoord(holeId);
+                    return new WirePoint(p.x, p.y);
+                },
+                GetComponentPinWorldCoord);
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private WirePoint GetComponentPinWorldCoord(ComponentInstance comp, int pinId)
+    {
+        var pin = comp.Data.pinInfo[pinId];
+        double scale = comp.Data.workbenchScaleFactor;
+        return new WirePoint(
+            comp.X + RotateX(comp.rotation, pin.x, pin.y) * scale,
+            comp.Y + RotateY(comp.rotation, pin.x, pin.y) * scale);
+    }
+
+    private double GetComponentGuideOpacity(ComponentInstance comp)
+    {
+        if (!IsGuideEngaged || ActiveWiringStep == null || ActiveWiringStep.Kind == WiringStepKind.Summary || comp.IsArduino())
+            return 1.0;
+
+        return ActiveWiringStep.TargetCompId == comp.localId ? 1.0 : 0.28;
+    }
+
+    private double GetComponentGuideLiftY(ComponentInstance comp)
+    {
+        if (IsGuideEngaged && ShowBreadboard && ActiveWiringStep?.Kind == WiringStepKind.Mount && ActiveWiringStep.TargetCompId == comp.localId)
+            return 22.0;
+        return 0.0;
+    }
+
+    private (bool Visible, double Opacity, bool IsActive, bool IsGhostHint) GetWireGuideStyle(string tooltip)
+    {
+        if (!IsGuideEngaged || ActiveWiringStep == null || GuideSteps == null)
+            return (true, 1.0, false, false);
+
+        if (ActiveWiringStep.Kind == WiringStepKind.Summary)
+            return (true, 0.92, false, false);
+
+        int matchIdx = -1;
+        for (int i = 0; i < GuideSteps.Count; i++)
+        {
+            if (string.Equals(GuideSteps[i].RouteTooltip, tooltip, StringComparison.Ordinal))
+            {
+                matchIdx = i;
+                break;
+            }
+        }
+
+        if (matchIdx < 0 || GuideSteps[matchIdx].PartKey != ActiveWiringStep.PartKey)
+            return (false, 0.0, false, false);
+
+        bool isActive = matchIdx == GuideStepIndex;
+        if (GuidePracticeMode)
+        {
+            if (GuidePracticeCompleted?.Contains(matchIdx) == true)
+                return (true, 0.72, false, false);
+            if (isActive && GuideHintVisible)
+                return (true, 0.85, true, true);
+            return (false, 0.0, false, false);
+        }
+
+        if (isActive) return (true, 1.0, true, false);
+        if (matchIdx < GuideStepIndex) return (true, 0.35, false, false);
+        return (true, 0.14, false, false);
+    }
+
+    private List<(double x1, double y1, double x2, double y2, string color)> GetHighlightedBreadboardStrips(WiringStep step)
+    {
+        var result = new List<(double, double, double, double, string)>();
+        if (!string.IsNullOrEmpty(step.HighlightRailPrefix))
+        {
+            try
+            {
+                int railCount = BreadboardHoleCoordinates.GetRailHoleCount(BreadboardRowCount);
+                string prefix = step.HighlightRailPrefix;
+                if (prefix == "PLUS" || prefix == "MINUS")
+                    prefix = $"L{prefix}";
+
+                var p1 = ZoomCoord(GetBreadboardHoleCanvasCoord($"{prefix}_1"));
+                var p2 = ZoomCoord(GetBreadboardHoleCanvasCoord($"{prefix}_{railCount}"));
+                string c = prefix.Contains("PLUS", StringComparison.OrdinalIgnoreCase) ? "#ef4444" : "#3b82f6";
+                result.Add((p1.x, p1.y, p2.x, p2.y, c));
+            }
+            catch { }
+        }
+
+        foreach (var hole in step.HighlightHoles)
+        {
+            if (string.IsNullOrWhiteSpace(hole) || hole.Contains('_', StringComparison.Ordinal)) continue;
+            try
+            {
+                char col = char.ToLowerInvariant(hole[0]);
+                string rowStr = hole[1..];
+                char startCol = col <= 'e' ? 'a' : 'f';
+                char endCol = col <= 'e' ? 'e' : 'j';
+                var p1 = ZoomCoord(GetBreadboardHoleCanvasCoord($"{startCol}{rowStr}"));
+                var p2 = ZoomCoord(GetBreadboardHoleCanvasCoord($"{endCol}{rowStr}"));
+                result.Add((p1.x, p1.y, p2.x, p2.y, "#38bdf8"));
+            }
+            catch { }
+        }
+
+        return result;
     }
     
 
