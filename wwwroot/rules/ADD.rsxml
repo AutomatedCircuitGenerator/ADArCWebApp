@@ -62,6 +62,7 @@
     <string>add_nema17.grxml</string>
     <string>add_nema23.grxml</string>
     <string>add_de2120.grxml</string>
+    <string>add_nextion.grxml</string>
   </ruleFileNames>
   <name>ADD</name>
   <TriggerRuleNum>0</TriggerRuleNum>

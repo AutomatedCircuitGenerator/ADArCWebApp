@@ -73,7 +73,8 @@ namespace ADArCWebApp.Shared
             { nameof(RazorA4988), 55 },
             { nameof(RazorNEMA17), 56 },
             { nameof(RazorNEMA23), 57 },
-            { nameof(RazorDE2120), 58 }
+            { nameof(RazorDE2120), 58 },
+            { nameof(RazorNX3224T024), 60 }
         };
 
         /// <summary>
