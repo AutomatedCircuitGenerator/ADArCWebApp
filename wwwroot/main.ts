@@ -3,6 +3,7 @@
 
 import getInteropManager = interopManager.getInteropManager;
 import {interopManager} from "./interopManager";
+import {BPW21R} from "@controllers/bpw21r";
 import {LCD1602I2C} from "@controllers/lcd1602i2c";
 import {MAX6675} from "@controllers/max6675";
 import {KY012} from "@controllers/ky012";
@@ -122,3 +123,4 @@ import {DE2120} from "@controllers/de2120";
 (<any>window).NEMA17 = NEMA17;
 (<any>window).NEMA23 = NEMA23;
 (<any>window).DE2120 = DE2120;
+(<any>window).BPW21R = BPW21R;
