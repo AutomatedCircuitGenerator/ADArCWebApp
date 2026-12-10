@@ -65,7 +65,16 @@ namespace ADArCWebApp.Shared
             { nameof(RazorSEN0189), 47 },
             { nameof(RazorGPS), 48 },
             { nameof(RazorHCSR04), 49 },
-            { nameof(RazorSGP40), 50 }
+            { nameof(RazorSGP40), 50 },
+            { nameof(RazorTMC2208), 51 },
+            { nameof(RazorGP2Y0A), 52 },
+            { nameof(RazorSDCard), 53 },
+            { nameof(RazorThermistor), 54 },
+            { nameof(RazorA4988), 55 },
+            { nameof(RazorNEMA17), 56 },
+            { nameof(RazorNEMA23), 57 },
+            { nameof(RazorDE2120), 58 },
+            { nameof(RazorNX3224T024), 60 }
         };
 
         /// <summary>
