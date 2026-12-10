@@ -5,6 +5,7 @@
 @using System.Linq
 @using ADArCWebApp.Shared.Data
 @using ADArCWebApp.Shared.UIComponents
+@using ADArCWebApp.Shared.WiringGuide
 @inject IJSRuntime JsRuntime
 @inject NavigationManager navMan
 @inject BoardService BoardService
@@ -78,11 +79,23 @@
             <div class="toolbar-divider" role="presentation"></div>
 
             <div class="toolbar-group">
-                <label class="breadboard-switch" title="Show or hide breadboard">
+                <label class="breadboard-switch @(!_rulesLoaded || selLockedOut ? "disabled" : "")" title="Show or hide breadboard">
                     <span><svg xmlns="http://www.w3.org/2000/svg" width="35" height="35" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3" fill="#F6E8CB" stroke="#000000" stroke-width="1"/><rect x="4" y="5" width="2" height="14" rx="1" fill="#F05A66"/><rect x="18" y="5" width="2" height="14" rx="1" fill="#438EE8"/><rect x="11.3" y="5" width="1.4" height="14" rx=".7" fill="#CEBFA7"/><g fill="#53535D"><circle cx="8.5" cy="7" r=".85"/><circle cx="15.5" cy="7" r=".85"/><circle cx="8.5" cy="10.3" r=".85"/><circle cx="15.5" cy="10.3" r=".85"/><circle cx="8.5" cy="13.6" r=".85"/><circle cx="15.5" cy="13.6" r=".85"/><circle cx="8.5" cy="17" r=".85"/><circle cx="15.5" cy="17" r=".85"/></g></svg></span>
-                    <input type="checkbox" @bind="showBreadboard" @bind:after="EnsureBreadboardConnections"/>
+                    <input type="checkbox" @bind="showBreadboard" @bind:after="OnBreadboardToggled" disabled="@(!_rulesLoaded || selLockedOut)"/>
                     <span class="slider"></span>
                 </label>
+                <button class="toolbar-button @(_showWiringGuide ? "toolbar-button-active" : "")"
+                        title="Step-by-Step Wiring Guide"
+                        @onclick="ToggleWiringGuide"
+                        disabled="@(!_rulesLoaded || selLockedOut)">
+                    <span class="toolbar-icon" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+                            <path d="M9 11l3 3L22 4" />
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                        </svg>
+                    </span>
+                    <span class="toolbar-text">Wiring Guide</span>
+                </button>
             </div>
 
             <div class="toolbar-divider" role="presentation"></div>
@@ -223,12 +236,31 @@
             </div>
         </Modal>
     </div>
+    @{
+        var guideSteps = GetCachedGuideSteps();
+        if (guideSteps.Count > 0 && _guideStepIndex >= guideSteps.Count) _guideStepIndex = guideSteps.Count - 1;
+        if (guideSteps.Count == 0) _guideStepIndex = 0;
+        var activeGuideStep = (_showWiringGuide && guideSteps.Count > 0 && _guideStepIndex >= 0 && _guideStepIndex < guideSteps.Count)
+            ? guideSteps[_guideStepIndex]
+            : null;
+    }
     <div class="page-content" @onmousedown="CheckForCardDrag" @onmousemove="DragCardIfPossible" @onmouseup="async (e) => { await AddToCanvasIfNecessary(e, true); }">
         <div class="main-canvas" tabindex="0" @onkeydown="HandleKeyPress" @ref="_mainCanvasContainer">
             <MainCanvas comps="Comps"
                         ShowBreadboard="showBreadboard"
                         BreadboardRowCount="BreadboardRowCount"
                         OnComponentSvgMeasured="HandleSvgMeasured"
+                        WiringGuideActive="_showWiringGuide"
+                        GuideStarted="_guideStarted"
+                        ActiveWiringStep="activeGuideStep"
+                        GuideSteps="guideSteps"
+                        GuideStepIndex="_guideStepIndex"
+                        GuidePracticeMode="_guidePracticeMode"
+                        GuidePracticeSelectedStart="_guidePracticeSelectedStart"
+                        GuideHintVisible="_guideHintVisible"
+                        GuidePracticeCompleted="_guidePracticeCompleted"
+                        OnPracticePinClick="HandleGuidePracticePinClick"
+                        OnPracticeMountClick="HandleGuidePracticeMountClick"
                         handleMouseEnter="() => allowDrop = true"
                         handleMouseLeave="() => allowDrop = false">
             </MainCanvas>
@@ -275,12 +307,30 @@
         </div>
     }
 
-    @if (LoadingProgress == -1)
+    @if (LoadingProgress == -1 && !_showWiringGuide)
     {
         <div class="workbench-title">
             <span @onclick="ShowRightClickTooltipFn">💡 Workbench</span>
         </div>
     }
+    <WiringGuideDock IsOpen="_showWiringGuide"
+                     IsStarted="_guideStarted"
+                     ShowBreadboard="showBreadboard"
+                     Steps="guideSteps"
+                     CurrentStepIndex="_guideStepIndex"
+                     IsPracticeMode="_guidePracticeMode"
+                     PracticeSelectedStart="_guidePracticeSelectedStart"
+                     HintVisible="_guideHintVisible"
+                     CompletedSteps="_guideCompletedSteps"
+                     PracticeCompleted="_guidePracticeCompleted"
+                     OnClose="() => _showWiringGuide = false"
+                     OnStart="() => _guideStarted = true"
+                     OnNextStep="() => GuideNextStep(guideSteps)"
+                     OnPrevStep="() => GuidePrevStep(guideSteps)"
+                     OnSelectStep="GuideSelectStep"
+                     OnTogglePracticeMode="GuideSetPracticeMode"
+                     OnToggleHint="() => _guideHintVisible = !_guideHintVisible"
+                     OnResetPractice="GuideResetPractice" />
     @if (showRightClickTooltip)
     {
         <div class="right-click-tooltip" style="background: #ece1be">
@@ -307,6 +357,151 @@
     private int BreadboardRowCount = 30;
     private double? _savedArduinoPreExpandX;
     private double? _savedBreadboardPreExpandX;
+
+    // Step-by-Step Wiring Guide state
+    private bool _showWiringGuide = false;
+    private bool _guideStarted = false;
+    private int _guideStepIndex = 0;
+    private bool _guidePracticeMode = false;
+    private bool _guidePracticeSelectedStart = false;
+    private bool _guideHintVisible = false;
+    private HashSet<int> _guideCompletedSteps = [];
+    private HashSet<int> _guidePracticeCompleted = [];
+    private static readonly List<WiringStep> EmptyGuideSteps = [];
+    private List<WiringStep> _cachedGuideSteps = [];
+    private string? _cachedGuideRouteSig;
+
+    private List<WiringStep> GetCachedGuideSteps()
+    {
+        if (!_showWiringGuide || BuildCanvas == null) return EmptyGuideSteps;
+        string sig = BuildCanvas.CurrentRouteSignature;
+        if (!string.Equals(_cachedGuideRouteSig, sig, StringComparison.Ordinal))
+        {
+            _cachedGuideSteps = BuildCanvas.GetWiringGuideSteps();
+            _cachedGuideRouteSig = sig;
+        }
+        return _cachedGuideSteps;
+    }
+
+    private void InvalidateGuideCache()
+    {
+        _cachedGuideRouteSig = null;
+    }
+
+    private void OnBreadboardToggled()
+    {
+        EnsureBreadboardConnections();
+        InvalidateGuideCache();
+        _guideStarted = false;
+        _guideStepIndex = 0;
+        _guidePracticeSelectedStart = false;
+        _guideHintVisible = false;
+        _guideCompletedSteps.Clear();
+        _guidePracticeCompleted.Clear();
+    }
+
+    private void ToggleWiringGuide()
+    {
+        _showWiringGuide = !_showWiringGuide;
+        if (_showWiringGuide)
+        {
+            isLeftExpanded = false;
+            _guideStarted = false;
+            _guideStepIndex = 0;
+            _guidePracticeSelectedStart = false;
+            _guideHintVisible = false;
+            _guideCompletedSteps.Clear();
+            _guidePracticeCompleted.Clear();
+            InvalidateGuideCache();
+        }
+    }
+
+    private void GuideNextStep(IReadOnlyList<WiringStep> steps)
+    {
+        if (steps.Count == 0) return;
+        _guideCompletedSteps.Add(_guideStepIndex);
+        _guideStepIndex = (_guideStepIndex + 1) % steps.Count;
+        _guidePracticeSelectedStart = false;
+        _guideHintVisible = false;
+    }
+
+    private void GuidePrevStep(IReadOnlyList<WiringStep> steps)
+    {
+        if (steps.Count == 0) return;
+        _guideStepIndex = (_guideStepIndex - 1 + steps.Count) % steps.Count;
+        _guidePracticeSelectedStart = false;
+        _guideHintVisible = false;
+    }
+
+    private void GuideSelectStep(int idx)
+    {
+        _guideStepIndex = idx;
+        _guidePracticeSelectedStart = false;
+        _guideHintVisible = false;
+    }
+
+    private void GuideSetPracticeMode(bool isPractice)
+    {
+        _guidePracticeMode = isPractice;
+        _guidePracticeSelectedStart = false;
+        _guideHintVisible = false;
+    }
+
+    private void GuideResetPractice()
+    {
+        _guidePracticeCompleted.Clear();
+        _guidePracticeSelectedStart = false;
+        _guideHintVisible = false;
+        _guideStepIndex = 0;
+    }
+
+    private async Task HandleGuidePracticeMountClick()
+    {
+        if (!_guidePracticeMode) return;
+        var steps = GetCachedGuideSteps();
+        if (_guideStepIndex < 0 || _guideStepIndex >= steps.Count) return;
+        if (steps[_guideStepIndex].Kind != WiringStepKind.Mount) return;
+
+        _guidePracticeCompleted.Add(_guideStepIndex);
+        _guidePracticeSelectedStart = false;
+        _guideHintVisible = false;
+        if (_guideStepIndex < steps.Count - 1)
+        {
+            await Task.Delay(550);
+            _guideStepIndex++;
+        }
+        StateHasChanged();
+    }
+
+    private async Task HandleGuidePracticePinClick(string which)
+    {
+        if (!_guidePracticeMode) return;
+        var steps = GetCachedGuideSteps();
+        if (_guideStepIndex < 0 || _guideStepIndex >= steps.Count) return;
+        if (steps[_guideStepIndex].Kind == WiringStepKind.Mount)
+        {
+            await HandleGuidePracticeMountClick();
+            return;
+        }
+
+        if (!_guidePracticeSelectedStart)
+        {
+            _guidePracticeSelectedStart = true;
+            StateHasChanged();
+        }
+        else
+        {
+            _guidePracticeCompleted.Add(_guideStepIndex);
+            _guidePracticeSelectedStart = false;
+            _guideHintVisible = false;
+            if (_guideStepIndex < steps.Count - 1)
+            {
+                await Task.Delay(650);
+                _guideStepIndex++;
+            }
+            StateHasChanged();
+        }
+    }
 
     private void AdjustWorkspaceForBreadboardSize()
     {

@@ -8,8 +8,8 @@
 @attribute [ComponentCode(CodeType.Setup, "\tpinMode(buzzerPin@, OUTPUT); // Set buzzer pin as output")]
 @attribute [ComponentCode(CodeType.LoopMain, "\tdigitalWrite(buzzerPin@, HIGH); // Turn buzzer on\n  delay(4000); // Wait 4 seconds\n  digitalWrite(buzzerPin@, LOW); // Turn buzzer off\n  delay(2000); // Wait 2 seconds")]
 
-@attribute [ComponentPin("digital_out","digital_out", 60, 107, number: 1)]
-@attribute [ComponentPin("gnd","gnd", 42, 107, number: 2)]
+@attribute [ComponentPin("digital_out","digital_out", 42.8, 110.5, number: 1)]
+@attribute [ComponentPin("gnd","gnd", 60.8, 110.5, number: 2)]
 
 @code {
 

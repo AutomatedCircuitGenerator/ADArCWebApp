@@ -1,5 +1,5 @@
 @inherits RazorComponent
-@attribute [Component("RGB LED", "Output/LED", "rgbLed", true, 1.5, 95, 95)]
+@attribute [Component("RGB LED", "Output/LED", "rgbLed", true, 1, 95, 95)]
 @attribute [ComponentDocumentation("rgdLed.html#RGBLEDModules-4A304018")]
 @attribute [BreadboardOffset(-25, -25, 62)]
 @attribute [BreadboardPin(0, 9, "R")]
@@ -13,10 +13,10 @@
 @attribute [ComponentCode(CodeType.LoopMain, "  analogWrite(redLED@,255); // Set red LED to full brightness\n  delay(1000); // Wait for 1 second\n  analogWrite(redLED@,0); // Turn off red LED\n  analogWrite(greenLED@,255); // Set green LED to full brightness\n  delay(1000); // Wait for 1 second\n  analogWrite(greenLED@,0); // Turn off green LED\n  delay(1000); // Wait for 1 second before repeating")]
 
 
-@attribute [ComponentPin("R","R", 71.0, 119.0, number: 1)]
-@attribute [ComponentPin("G","G", 103.0, 119.0, number: 2)]
-@attribute [ComponentPin("B", "B", 118.2, 119.0, number: 3)]
-@attribute [ComponentPin("COM", "cathode", 86.4, 119.0, number: 4)]
+@attribute [ComponentPin("R","R", 40.4, 112.9, number: 1)]
+@attribute [ComponentPin("G","G", 71.1, 112.9, number: 2)]
+@attribute [ComponentPin("B", "B", 85.8, 112.9, number: 3)]
+@attribute [ComponentPin("COM", "cathode", 55.2, 112.9, number: 4)]
 
 @code {
     // [Parameter] public int ledRed { get; set; } = 0;
@@ -83,9 +83,9 @@
 }
 
 <svg xmlns="http://www.w3.org/2000/svg"
-     viewBox="0 0 200 760"
-     width="100"
-     height="380">
+     viewBox="60 5 158 200"
+     width="76"
+     height="96">
     <g id="rgb_led_component" transform="translate(128.35 57.9) scale(3.827)">
     <!-- LED Legs -->
     <g fill="none" stroke="#9D9999" stroke-linecap="round" stroke-width="1.5px">

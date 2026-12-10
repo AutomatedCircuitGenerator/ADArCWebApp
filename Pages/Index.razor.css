@@ -118,6 +118,12 @@
     background-color: rgba(31, 41, 51, 0.08);
 }
 
+.toolbar-button-active {
+    background-color: #b0e4fb !important;
+    color: #1f2933 !important;
+    font-weight: 500;
+}
+
 .toolbar-icon {
     display: inline-flex;
     width: 16px;
@@ -582,4 +588,10 @@ div, span {
 .breadboard-switch input:focus-visible + .slider {
     outline: 2px solid #60a5fa;
     outline-offset: 3px;
+}
+
+.breadboard-switch.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+    cursor: not-allowed;
 }

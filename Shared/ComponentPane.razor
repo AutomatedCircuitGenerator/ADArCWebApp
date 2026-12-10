@@ -1,4 +1,4 @@
-﻿<div class="comp-container">
+<div class="comp-container">
 	<div class="card-wrapper">
 		
 		<span @onclick="ShowPaletteTooltipFn" style="font-size: 20px; color: black; display: block; text-align: center; padding-bottom: 13px; margin-top: -18px;">
@@ -153,7 +153,22 @@
 			add?.Contents.Add(new ComponentCard(key));
 		}
 
+		SortOtherLast(mainDir);
 		return mainDir;
+	}
+
+	private static void SortOtherLast(Directory dir)
+	{
+		dir.SubDirectories.Sort((a, b) =>
+		{
+			bool aOther = a.Name.StartsWith("Other", StringComparison.OrdinalIgnoreCase);
+			bool bOther = b.Name.StartsWith("Other", StringComparison.OrdinalIgnoreCase);
+			return aOther.CompareTo(bOther);
+		});
+		foreach (var sub in dir.SubDirectories)
+		{
+			SortOtherLast(sub);
+		}
 	}
 
 

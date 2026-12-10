@@ -1,0 +1,279 @@
+@using System.Text
+@using ADArCWebApp.Shared.WiringGuide
+@using ADArCWebApp.Shared.Interop
+
+@if (IsOpen)
+{
+    <div class="wg-dock" @onclick:stopPropagation="true" @onmousedown:stopPropagation="true">
+        @if (Steps.Count == 0)
+        {
+            <div class="wg-header">
+                <span class="wg-empty-title">Step-by-Step Wiring Guide</span>
+                <button class="wg-close-btn" title="Close Wiring Guide" @onclick="OnClose">✕</button>
+            </div>
+            <div class="wg-empty-body">
+                Drag a component from the left <strong>Component Palette</strong> onto the Workbench to generate step-by-step wiring instructions.
+            </div>
+        }
+        else if (!IsStarted)
+        {
+            int buildCount = Steps.Count(s => s.Kind != WiringStepKind.Summary);
+            int partCount = Groups.Count(g => g.PartKey != "Full Circuit");
+
+            <div class="wg-header">
+                <div class="wg-start-header-left">
+                    <span class="wg-empty-title">Step-by-Step Wiring Guide</span>
+                    <span class="wg-mode-pill">@(ShowBreadboard ? "Breadboard ON" : "Direct Wiring")</span>
+                </div>
+                <div class="wg-header-actions">
+                    <div class="wg-mode-toggle" role="group" aria-label="Wiring Guide Mode">
+                        <button class="wg-mode-btn @(!IsPracticeMode ? "wg-mode-btn-active" : "")"
+                                @onclick="() => OnTogglePracticeMode.InvokeAsync(false)">
+                            📖 Guided
+                        </button>
+                        <button class="wg-mode-btn @(IsPracticeMode ? "wg-mode-btn-active" : "")"
+                                @onclick="() => OnTogglePracticeMode.InvokeAsync(true)">
+                            🎯 Click-to-Wire
+                        </button>
+                    </div>
+                    <button class="wg-export-btn" title="Download printable CSV Lab Sheet" @onclick="DownloadLabSheet">
+                        ⬇ Lab Sheet (.csv)
+                    </button>
+                    <button class="wg-close-btn" title="Close Wiring Guide" @onclick="OnClose">✕</button>
+                </div>
+            </div>
+
+            <div class="wg-body">
+                <div class="wg-content">
+                    <div class="wg-title-row">
+                        <h3 class="wg-title">Ready to wire @partCount @(partCount == 1 ? "part" : "parts") (@buildCount @(buildCount == 1 ? "step" : "steps"))</h3>
+                    </div>
+                    <p class="wg-desc">
+                        @if (IsPracticeMode)
+                        {
+                            <span><strong>Click-to-Wire mode:</strong> Practice by clicking the highlighted pins or breadboard holes directly on the canvas. Use <strong>Hint</strong> anytime if you get stuck.</span>
+                        }
+                        else
+                        {
+                            <span><strong>Guided mode:</strong> Follow one connection at a time with preexisting wires dimmed so you can focus on each step.</span>
+                        }
+                    </p>
+                </div>
+                <div class="wg-controls">
+                    <button class="wg-btn-primary" @onclick="OnStart">Start Wiring →</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            var active = ActiveStep!;
+            bool isSummary = active.Kind == WiringStepKind.Summary;
+            bool isMount = active.Kind == WiringStepKind.Mount;
+            int buildCount = Steps.Count(s => s.Kind != WiringStepKind.Summary);
+
+            <div class="wg-header">
+                <div class="wg-part-pills">
+                    @for (int gIdx = 0; gIdx < Groups.Count; gIdx++)
+                    {
+                        var g = Groups[gIdx];
+                        bool isCurrentGroup = g.PartKey == active.PartKey;
+                        bool isSummaryGroup = g.PartKey == "Full Circuit";
+                        bool allDone = isSummaryGroup
+                            ? isSummary
+                            : (IsPracticeMode
+                                ? g.StepIndices.All(i => PracticeCompleted.Contains(i))
+                                : g.StepIndices.All(i => CompletedSteps.Contains(i)));
+                        string label = isSummaryGroup
+                            ? "✓ Full Circuit"
+                            : $"{(allDone ? "✓ " : $"{gIdx + 1}. ")}{g.PartLabel}";
+                        string pillClass = isCurrentGroup
+                            ? "wg-pill wg-pill-active"
+                            : (allDone ? "wg-pill wg-pill-done" : "wg-pill");
+
+                        <button class="@pillClass" @onclick="() => OnSelectStep.InvokeAsync(g.StepIndices[0])">
+                            @label
+                        </button>
+                    }
+                </div>
+
+                <div class="wg-header-actions">
+                    <div class="wg-mode-toggle" role="group" aria-label="Wiring Guide Mode">
+                        <button class="wg-mode-btn @(!IsPracticeMode ? "wg-mode-btn-active" : "")"
+                                @onclick="() => OnTogglePracticeMode.InvokeAsync(false)">
+                            📖 Guided
+                        </button>
+                        <button class="wg-mode-btn @(IsPracticeMode ? "wg-mode-btn-active" : "")"
+                                @onclick="() => OnTogglePracticeMode.InvokeAsync(true)">
+                            🎯 Click-to-Wire
+                        </button>
+                    </div>
+                    <button class="wg-export-btn" title="Download printable CSV Lab Sheet" @onclick="DownloadLabSheet">
+                        ⬇ Lab Sheet (.csv)
+                    </button>
+                    <button class="wg-close-btn" title="Close Wiring Guide" @onclick="OnClose">✕</button>
+                </div>
+            </div>
+
+            <div class="wg-body">
+                <div class="wg-content">
+                    <div class="wg-title-row">
+                        <span class="wg-step-badge">
+                            @(isSummary ? "✓ Complete" : $"{CurrentStepIndex + 1} / {buildCount}")
+                        </span>
+                        <span class="wg-swatch" style="background-color: @active.Color;"></span>
+                        <h3 class="wg-title">@GetDisplayTitle(active, isSummary, isMount)</h3>
+                    </div>
+
+                    <p class="wg-desc">@((MarkupString)GetDisplayDesc(active, isSummary, isMount))</p>
+
+                    @if (IsPracticeMode && HintVisible && !isSummary)
+                    {
+                        <div class="wg-hint-banner">
+                            <span>🔍</span>
+                            <span>@GetHintText(active, isMount)</span>
+                        </div>
+                    }
+
+                    <div class="wg-meta-row">
+                        <div class="wg-why-box">
+                            <span>💡</span>
+                            <span>@active.WhyText</span>
+                        </div>
+                        <div class="wg-pinout-chip">
+                            @if (isSummary)
+                            {
+                                <span><strong>Showing:</strong> All @buildCount steps combined</span>
+                            }
+                            else if (isMount)
+                            {
+                                <span><strong>Action:</strong> Plug into <strong>@active.ToLabel</strong></span>
+                            }
+                            else
+                            {
+                                <span><strong>Pin 1:</strong> @active.FromLabel · <strong>Pin 2:</strong> @active.ToLabel</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wg-controls">
+                    @if (isSummary)
+                    {
+                        <button class="wg-btn-secondary" @onclick="() => OnSelectStep.InvokeAsync(0)">↺ Start Over</button>
+                        <button class="wg-btn-secondary" @onclick="OnPrevStep">← Back</button>
+                    }
+                    else if (IsPracticeMode)
+                    {
+                        <button class="wg-btn-hint @(HintVisible ? "wg-btn-hint-active" : "")" @onclick="OnToggleHint">
+                            @(HintVisible ? "💡 Hide Hint" : "💡 Hint")
+                        </button>
+                        <button class="wg-btn-secondary" @onclick="OnResetPractice">↺ Reset</button>
+                    }
+                    else
+                    {
+                        <button class="wg-btn-primary" @onclick="OnNextStep">Next Step →</button>
+                        <button class="wg-btn-secondary" @onclick="OnPrevStep">← Previous</button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public bool IsStarted { get; set; }
+    [Parameter] public bool ShowBreadboard { get; set; }
+    [Parameter] public List<WiringStep> Steps { get; set; } = [];
+    [Parameter] public int CurrentStepIndex { get; set; }
+    [Parameter] public bool IsPracticeMode { get; set; }
+    [Parameter] public bool PracticeSelectedStart { get; set; }
+    [Parameter] public bool HintVisible { get; set; }
+    [Parameter] public HashSet<int> CompletedSteps { get; set; } = [];
+    [Parameter] public HashSet<int> PracticeCompleted { get; set; } = [];
+
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnStart { get; set; }
+    [Parameter] public EventCallback OnNextStep { get; set; }
+    [Parameter] public EventCallback OnPrevStep { get; set; }
+    [Parameter] public EventCallback<int> OnSelectStep { get; set; }
+    [Parameter] public EventCallback<bool> OnTogglePracticeMode { get; set; }
+    [Parameter] public EventCallback OnToggleHint { get; set; }
+    [Parameter] public EventCallback OnResetPractice { get; set; }
+
+    private WiringStep? ActiveStep =>
+        Steps.Count > 0 && CurrentStepIndex >= 0 && CurrentStepIndex < Steps.Count
+            ? Steps[CurrentStepIndex]
+            : null;
+
+    private List<WiringPartGroup> Groups
+    {
+        get
+        {
+            var result = new List<WiringPartGroup>();
+            var map = new Dictionary<string, WiringPartGroup>();
+            for (int i = 0; i < Steps.Count; i++)
+            {
+                var s = Steps[i];
+                if (!map.TryGetValue(s.PartKey, out var grp))
+                {
+                    grp = new WiringPartGroup(s.PartKey, s.PartLabel, []);
+                    map[s.PartKey] = grp;
+                    result.Add(grp);
+                }
+                grp.StepIndices.Add(i);
+            }
+            return result;
+        }
+    }
+
+    private string GetDisplayTitle(WiringStep active, bool isSummary, bool isMount)
+    {
+        if (isSummary || !IsPracticeMode) return active.Title;
+        return isMount
+            ? $"Seat {active.PartLabel}: click pulsing holes ({active.ToLabel})"
+            : $"Click pins 1 & 2: {active.FromLabel} → {active.ToLabel}";
+    }
+
+    private string GetDisplayDesc(WiringStep active, bool isSummary, bool isMount)
+    {
+        if (isSummary || !IsPracticeMode) return active.DescriptionHtml;
+        if (isMount)
+            return $"Click the pulsing breadboard holes (<strong>{active.ToLabel}</strong>) to plug in <strong>{active.PartLabel}</strong>.";
+        return PracticeSelectedStart
+            ? $"Great — now click pin <strong>② {active.ToLabel}</strong> on the circuit to snap the wire in!"
+            : $"Find and click pulsing pin <strong>① {active.FromLabel}</strong> and <strong>② {active.ToLabel}</strong> directly on the circuit.";
+    }
+
+    private string GetHintText(WiringStep active, bool isMount)
+    {
+        if (isMount)
+            return $"Look for the glowing amber holes ({active.ToLabel}) on the breadboard and click to plug in {active.PartLabel}.";
+        if (PracticeSelectedStart)
+            return $"Pin ① is selected! Now click pin ② ({active.ToLabel}) highlighted in amber on the canvas.";
+        return $"Click pin ① ({active.FromLabel}) first, then click pin ② ({active.ToLabel}) to complete this wire.";
+    }
+
+    private async Task DownloadLabSheet()
+    {
+        var exportSteps = Steps.Where(s => s.Kind != WiringStepKind.Summary).ToList();
+        string mode = ShowBreadboard ? "With Breadboard" : "Without Breadboard";
+        var sb = new StringBuilder();
+        sb.AppendLine("Step,Mode,Action,Component,From,To,Wire Color,Teaching Note (Why)");
+
+        for (int i = 0; i < exportSteps.Count; i++)
+        {
+            var s = exportSteps[i];
+            string action = s.Kind == WiringStepKind.Mount ? "Plug into Breadboard" : "Wire";
+            sb.AppendLine(
+                $"{i + 1},\"{mode}\",\"{action}\",\"{EscapeCsv(s.PartLabel)}\",\"{EscapeCsv(s.FromLabel)}\",\"{EscapeCsv(s.ToLabel)}\",\"{EscapeCsv(s.Color)}\",\"{EscapeCsv(s.WhyText)}\"");
+        }
+
+        var stream = new MemoryStream(Encoding.UTF8.GetBytes(sb.ToString()));
+        using var streamRef = new DotNetStreamReference(stream: stream, leaveOpen: true);
+        string filename = $"adarc-lab-sheet-{(ShowBreadboard ? "breadboard" : "direct")}.csv";
+        await AppInterop.DownloadFile(filename, streamRef);
+    }
+
+    private static string EscapeCsv(string value) => value.Replace("\"", "\"\"");
+}
