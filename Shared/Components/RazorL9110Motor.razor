@@ -1,36 +1,34 @@
 @inherits RazorComponent
-@attribute [Component("L9110 (L9910 / HG7881) Dual Motor Driver", "Output/Motors/DC Motor", "l9110motor", true, 0.8, 75, 75, paneHoverText: "L9110")]
-@attribute [ComponentCode(CodeType.Setup, 
-   "pinMode(A1A@, OUTPUT);" +
-   "pinMode(A1B@, OUTPUT);" +
-   "pinMode(B1A@, OUTPUT);" +
-   "pinMode(B1B@, OUTPUT);")]
-@attribute [ComponentCode(CodeType.LoopMain, 
-   "// Motor A forward" +
-   "digitalWrite(A1A@, LOW);" +
-   "digitalWrite(A1B@, HIGH);" +
-   "// Motor B forward" +
-   "digitalWrite(B1A@, LOW);" +
-   "digitalWrite(B1B@, HIGH);" +
-   "delay(2000);" +
-   "// Motor A reverse" +
-   "digitalWrite(A1A@, HIGH);" +
-   "digitalWrite(A1B@, LOW);" +
-   "// Motor B reverse" +
-   "digitalWrite(B1A@, HIGH);" +
-   "digitalWrite(B1B@, LOW);" +
-   "delay(2000);")]
-@attribute [ComponentCode(CodeType.Global,  
-   "const int A1A@ = ~\"A-1A\";" +
-   "const int A1B@ = ~\"A-1B\";" +
-   "const int B1A@ = ~\"B-1A\";" +
-   "const int B1B@ = ~\"B-1B\";")]
 
-@attribute [ComponentPin("A-1B", "a-1b", 69, 185, number: 1)]
-@attribute [ComponentPin("A-1A", "a-1a", 59, 185, number: 2)]
-@attribute [ComponentPin("B-1B", "b-1b", 49, 185, number: 3)]
-@attribute [ComponentPin("B-1A", "b-1a", 39, 185, number: 4)]
-@attribute [ComponentPin("gnd", "gnd", 39, 185, number: 5)]
+@attribute [Component("L9110 (L9910 / HG7881) Dual Motor Driver", "Output/Motors/DC Motor", "l9110motor", true, 0.8, 75, 75, paneHoverText: "L9110")]
+@attribute [ComponentCode(CodeType.Setup, "pinMode(A1A@, OUTPUT);\n" +
+                                          "pinMode(A1B@, OUTPUT);\n" +
+                                          "pinMode(B1A@, OUTPUT);\n" +
+                                          "pinMode(B1B@, OUTPUT);")]
+@attribute [ComponentCode(CodeType.LoopMain, "// Motor A forward\n" +
+                                             "digitalWrite(A1A@, LOW);\n" +
+                                             "digitalWrite(A1B@, HIGH);\n" +
+                                             "// Motor B forward\n" +
+                                             "digitalWrite(B1A@, LOW);\n" +
+                                             "digitalWrite(B1B@, HIGH);\n" +
+                                             "delay(2000);\n" +
+                                             "// Motor A reverse\n" +
+                                             "digitalWrite(A1A@, HIGH);\n" +
+                                             "digitalWrite(A1B@, LOW);\n" +
+                                             "// Motor B reverse\n" +
+                                             "digitalWrite(B1A@, HIGH);\n" +
+                                             "digitalWrite(B1B@, LOW);\n" +
+                                             "delay(2000);")]
+@attribute [ComponentCode(CodeType.Global, "const int A1A@ = ~\"a-1a\";\n" +
+                                           "const int A1B@ = ~\"a-1b\";\n" +
+                                           "const int B1A@ = ~\"b-1a\";\n" +
+                                           "const int B1B@ = ~\"b-1b\";")]
+
+@attribute [ComponentPin("A1B", "a-1b", 216, 503, number: 1)]
+@attribute [ComponentPin("A1A", "a-1a", 201, 503, number: 2)]
+@attribute [ComponentPin("B1B", "b-1b", 157, 503, number: 3)]
+@attribute [ComponentPin("B1A", "b-1a", 143, 503, number: 4)]
+@attribute [ComponentPin("gnd", "gnd", 172, 503, number: 5)]
 
 @code {
 
