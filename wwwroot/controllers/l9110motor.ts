@@ -1,7 +1,7 @@
-import {Controller} from "@controllers/controller";
-import {PinState} from "@lib/avr8js";
-import {Digital} from "../boards/board";
-import {AVRRunner} from "@lib/execute";
+import { Controller } from "@controllers/controller";
+import { PinState } from "@lib/avr8js";
+import { Timer } from "../boards/board";
+import { AVRRunner } from "@lib/execute";
 
 enum MotorDirection {
     OFF,
@@ -9,143 +9,136 @@ enum MotorDirection {
     REVERSE
 }
 
+interface PwmSignal {
+    dutyCycle: number;
+    lastState: PinState;
+    previousRisingEdgeCycle: number;
+    previousFallingEdgeCycle: number;
+    isFirstRisingEdge: boolean;
+}
+
 export class L9110Motor extends Controller {
-    
-    private motorDirection: MotorDirection;
-    private dutyCycle: number;
-    private previousFallingEdgeCycle: number;
-    private period: number;
-    private lastPinState: PinState;
-    private previousRisingEdgeCycle: number;
-    private isFirstRisingEdge: boolean;
-    private isPeriodCreated: boolean;
 
-
-    private animationFrameId: number | null = null;
+    private motorADirection: MotorDirection;
+    private motorBDirection: MotorDirection;
+    private a1aSignal: PwmSignal;
+    private a1bSignal: PwmSignal;
+    private b1aSignal: PwmSignal;
+    private b1bSignal: PwmSignal;
 
     setup() {
-        this.motorDirection = MotorDirection.OFF;
-        // this.signal;
-        this.dutyCycle = 0;
-        this.previousFallingEdgeCycle = 0;
-        this.period = 0;
-        this.lastPinState = PinState.Input;
-        this.previousRisingEdgeCycle = 0;
-        this.isFirstRisingEdge = true;
-        this.isPeriodCreated = false;
+        this.motorADirection = MotorDirection.OFF;
+        this.motorBDirection = MotorDirection.OFF;
 
-        this.animationFrameId = null;
+        this.a1aSignal = this.createPwmSignal();
+        this.a1bSignal = this.createPwmSignal();
+        this.b1aSignal = this.createPwmSignal();
+        this.b1bSignal = this.createPwmSignal();
+        
+        this.pins["a-1a"][0].digital.addListener(this.motorAListener.bind(this));
+        this.pins["a-1b"][0].digital.addListener(this.motorAListener.bind(this));
+        this.pins["b-1a"][0].digital.addListener(this.motorBListener.bind(this));
+        this.pins["b-1b"][0].digital.addListener(this.motorBListener.bind(this));
 
-        this.pins.in1[0].digital.addListener(this.in1Listener.bind(this));
-        this.pins.in2[0].digital.addListener(this.in2Listener.bind(this))
-        this.pins.ena[0].digital.addListener(this.onSignalChange.bind(this));
+        this.pins["a-1a"][0].digital.addListener((state) => this.onSignalChange(state, this.a1aSignal, this.pins["a-1a"][0].timer));
+        this.pins["a-1b"][0].digital.addListener((state) => this.onSignalChange(state, this.a1bSignal, this.pins["a-1b"][0].timer));
+        this.pins["b-1a"][0].digital.addListener((state) => this.onSignalChange(state, this.b1aSignal, this.pins["b-1a"][0].timer));
+        this.pins["b-1b"][0].digital.addListener((state) => this.onSignalChange(state, this.b1bSignal, this.pins["b-1b"][0].timer));
     }
 
-    cleanup() {
-        if (this.animationFrameId) {
-            cancelAnimationFrame(this.animationFrameId);
+    private motorAListener(state: PinState) {
+        const in1 = this.pins["a-1a"][0].digital.state;
+        const in2 = this.pins["a-1b"][0].digital.state;
+
+        if (in1 === PinState.Low && in2 === PinState.Low) {
+            this.motorADirection = MotorDirection.OFF;
         }
-        this.dutyCycle = 0;
-        this.renderSvg();
-    }
-
-    private in1Listener(state: PinState) {
-        this.setMotorDirection();
-    }
-
-    private in2Listener(state: PinState) {
-        this.setMotorDirection();
-    }
-
-    private setMotorDirection() {
-        const in1 = this.pins.in1[0].digital.state;
-        const in2 = this.pins.in2[0].digital.state;
-        if (in1 === in2) {
-            this.motorDirection = MotorDirection.OFF;
-        } else if (in1) {
-            this.motorDirection = MotorDirection.FORWARD;
-        } else {
-            this.motorDirection = MotorDirection.REVERSE;
+        else if (in1 === PinState.High && in2 === PinState.Low) {
+            this.motorADirection = MotorDirection.FORWARD;
         }
+        else if (in1 === PinState.Low && in2 === PinState.High) {
+            this.motorADirection = MotorDirection.REVERSE;
+        }
+        else {
+            this.motorADirection = MotorDirection.OFF;
+        }
+
+        console.log("Motor A:", MotorDirection[this.motorADirection]);
     }
 
+    private motorBListener(state: PinState) {
+        const in1 = this.pins["b-1a"][0].digital.state;
+        const in2 = this.pins["b-1b"][0].digital.state;
 
-    private watchDog(lastState: PinState, lastStateCycle: number) {
-        if (lastState === PinState.High && this.previousFallingEdgeCycle <= lastStateCycle) {
-            this.dutyCycle = 1;
-        } else if (lastState === PinState.Low && this.previousRisingEdgeCycle <= lastStateCycle) {
-            this.dutyCycle = 0;
+        if (in1 === PinState.Low && in2 === PinState.Low) {
+            this.motorBDirection = MotorDirection.OFF;
         }
-        if (!this.animationFrameId) {
-            this.animationFrameId = requestAnimationFrame(this.renderSvg.bind(this));
+        else if (in1 === PinState.High && in2 === PinState.Low) {
+            this.motorBDirection = MotorDirection.FORWARD;
         }
+        else if (in1 === PinState.Low && in2 === PinState.High) {
+            this.motorBDirection = MotorDirection.REVERSE;
+        }
+        else {
+            this.motorBDirection = MotorDirection.OFF;
+        }
+
+        console.log("Motor B:", MotorDirection[this.motorBDirection]);
     }
 
-    private onSignalChange(state: PinState) {
-        if (!this.isPeriodCreated) {
-            this.period = this.pins.ena[0].timer.getPwmPeriod();
-            console.log("period")
-            this.isPeriodCreated = true;
+    private createPwmSignal(): PwmSignal {
+        return {
+            dutyCycle: 0,
+            lastState: PinState.Low,
+            previousRisingEdgeCycle: 0,
+            previousFallingEdgeCycle: 0,
+            isFirstRisingEdge: true
+        };
+    }
+
+    private onSignalChange(state: PinState, signal: PwmSignal, timer?: Timer) {
+        if (!timer) {
+            return;
+        }
+        const period = timer.getPwmPeriod();
+        if (period <= 0) {
+            return;
         }
         const currentCycle = AVRRunner.getInstance().board.cpu.cycles;
         if (state === PinState.High) {
-            this.previousRisingEdgeCycle = currentCycle;
-
-            if (this.isFirstRisingEdge) {
-                this.dutyCycle = 0;
-                this.isFirstRisingEdge = false;
-            } else {
-                this.dutyCycle = Math.max((this.period - (currentCycle - this.previousFallingEdgeCycle)) / this.period, 0);
+            signal.previousRisingEdgeCycle = currentCycle;
+            if (signal.isFirstRisingEdge) {
+                signal.dutyCycle = 0;
+                signal.isFirstRisingEdge = false;
             }
-            // want watch dog to run before next cycle so states dont get corrupted
-            AVRRunner.getInstance().board.cpu.addClockEvent(() => this.watchDog(state, currentCycle), this.period - 3);
-
-        } else if (state === PinState.Low) {
-            if (this.lastPinState === PinState.High) {
-                this.previousFallingEdgeCycle = currentCycle;
-                this.dutyCycle = Math.min((currentCycle - this.previousRisingEdgeCycle) / this.period, 1)
-                AVRRunner.getInstance().board.cpu.addClockEvent(() => this.watchDog(state, currentCycle), this.period - 3);
+            else {
+                signal.dutyCycle = Math.max((period - (currentCycle - signal.previousFallingEdgeCycle)) / period, 0);
             }
         }
-
-        this.lastPinState = state;
-
-        if (!this.animationFrameId) {
-            this.animationFrameId = requestAnimationFrame(this.renderSvg.bind(this));
+        else if (state === PinState.Low) {
+            if (signal.lastState === PinState.High) {
+                signal.previousFallingEdgeCycle = currentCycle;
+                signal.dutyCycle = Math.min((currentCycle - signal.previousRisingEdgeCycle) / period, 1);
+            }
         }
+        signal.lastState = state;
+
+        // Schedule a watchdog check near the end of this PWM period.
+        AVRRunner.getInstance().board.cpu.addClockEvent(() => this.watchDog(signal, state, currentCycle), Math.max(1, period - 3));
     }
 
-    private renderSvg() {
-        //for now, just going to do a shaking animation. can try to remake svg later to show shaft
-        let dcMotor = this.element.querySelector("#shakeAnimation");
-        if (!dcMotor) {
-            const dcMotorGroup = this.element.querySelector("#dcMotorGroup")
-            const animateTransform = document.createElementNS('http://www.w3.org/2000/svg', 'animateTransform');
-
-            animateTransform.setAttribute('id', 'shakeAnimation');
-            animateTransform.setAttribute('attributeName', 'transform');
-            animateTransform.setAttribute('type', 'translate');
-            animateTransform.setAttribute('additive', 'sum');
-            animateTransform.setAttribute('from', '0 0');
-            animateTransform.setAttribute('to', '0 5');
-            animateTransform.setAttribute('dur', '0s');
-            animateTransform.setAttribute('repeatCount', '0');
-            animateTransform.setAttribute('keyTimes', '0;0.5;1');
-            animateTransform.setAttribute('values', '0 0; 0 5; 0 0');
-            dcMotorGroup.appendChild(animateTransform);
-            dcMotor = this.element.querySelector("#shakeAnimation");
+    private watchDog(signal: PwmSignal, lastState: PinState, lastStateCycle: number) {
+        if (
+            lastState === PinState.High &&
+            signal.previousFallingEdgeCycle <= lastStateCycle
+        ) {
+            signal.dutyCycle = 1;
         }
-
-        if (this.dutyCycle === 0 || this.motorDirection === MotorDirection.OFF) {
-            dcMotor.remove()
-            this.animationFrameId = null;
-            return;
+        else if (
+            lastState === PinState.Low &&
+            signal.previousRisingEdgeCycle <= lastStateCycle
+        ) {
+            signal.dutyCycle = 0;
         }
-        //lerp for now
-        const speed = (1 - (0.1 + this.dutyCycle * (1 - .1))) + 0.1;
-
-        dcMotor.setAttribute("dur", `${speed}s`);
-        dcMotor.setAttribute("repeatCount", "indefinite");
-        this.animationFrameId = null;
     }
 }
