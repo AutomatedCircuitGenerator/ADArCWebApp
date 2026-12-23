@@ -3856,7 +3856,9 @@
     "placeholder_3853": "MotorVID28",
     "placeholder_3854": "Motor_PID",
     "placeholder_3855": "Motor_RS",
-    "placeholder_3856": "Motoron",
+    // Motoron is bundled in wwwroot/libraries/Motoron (Pololu motoron-arduino 1.5.0, unmodified,
+    // MIT licensed) because the hexi.wokwi.com compiler cannot find the "Motoron" library.
+    "Motoron.h": "local/Motoron",
     "placeholder_3857": "Mouse",
     "placeholder_3858": "Move Buffer",
     "placeholder_3859": "Moving-Average",

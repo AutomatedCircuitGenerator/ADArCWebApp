@@ -1,0 +1,133 @@
+@inherits RazorComponent
+@attribute [Component("Triple Motor Controller Shield", "Output/Motor Shields", "motoron", true, 0.6, 75, 75, paneHoverText: "Pololu Motoron M3S256")]
+@attribute [ComponentDocumentation("motoronMotorShield.html")]
+@attribute [ComponentWarning("Connect a separate 4.5–48 V motor power supply to VIN (up to 2 A continuous per motor). The Arduino 5V pin cannot power the motors. The simulation uses the factory default I2C address 16 (0x10), so only one Motoron can be used at a time.")]
+
+@attribute [ComponentCode(CodeType.Include, "#include <Motoron.h>")]
+@attribute [ComponentCode(CodeType.Global,
+    "// Pololu Motoron M3S256 at its factory default I2C address, 16 (0x10)\n" +
+    "MotoronI2C mc@(16);\n" +
+    "const int motoronErrPin@ = ~\"err\"; // ERR goes HIGH while the Motoron has an active error\n" +
+    "unsigned long lastMotoronReport@ = 0;")]
+@attribute [ComponentCode(CodeType.Setup,
+    "  Wire.begin();\n" +
+    "  pinMode(motoronErrPin@, INPUT);\n" +
+    "\n" +
+    "  // Reset the Motoron to its default settings, then turn off CRC checking to keep things simple\n" +
+    "  mc@.reinitialize();\n" +
+    "  mc@.disableCrc();\n" +
+    "\n" +
+    "  // After a reset the Motoron keeps the motors off until the reset flag is cleared\n" +
+    "  mc@.clearResetFlag();\n" +
+    "\n" +
+    "  // Limit how quickly each motor can speed up and slow down (speed change per 10 ms)\n" +
+    "  mc@.setMaxAcceleration(1, 140);\n" +
+    "  mc@.setMaxDeceleration(1, 300);\n" +
+    "  mc@.setMaxAcceleration(2, 200);\n" +
+    "  mc@.setMaxDeceleration(2, 300);\n" +
+    "  mc@.setMaxAcceleration(3, 80);\n" +
+    "  mc@.setMaxDeceleration(3, 300);")]
+@attribute [ComponentCode(CodeType.LoopMain,
+    "  // Speeds go from -800 (full reverse) to 800 (full forward).\n" +
+    "  // The Motoron stops the motors if it gets no speed command for 1.5 s, so keep sending them.\n" +
+    "  if (millis() & 2048) {\n" +
+    "    mc@.setSpeed(1, 800);   // motor 1 changes direction about every 2 seconds\n" +
+    "  } else {\n" +
+    "    mc@.setSpeed(1, -800);\n" +
+    "  }\n" +
+    "  mc@.setSpeed(2, 400);     // motor 2: half speed forward\n" +
+    "  mc@.setSpeed(3, -200);    // motor 3: quarter speed reverse\n" +
+    "\n" +
+    "  // Report problems twice a second using the ERR line\n" +
+    "  if (millis() - lastMotoronReport@ >= 500) {\n" +
+    "    lastMotoronReport@ = millis();\n" +
+    "    if (digitalRead(motoronErrPin@) == HIGH) {\n" +
+    "      Serial.print(\"Motoron error! Status flags: 0x\");\n" +
+    "      Serial.println(mc@.getStatusFlags(), HEX);\n" +
+    "    }\n" +
+    "  }")]
+
+@* Pin coordinates include the 25px padding of .comp-wrapper: pad centre (22, 50) in the SVG is (47, 75) here. *@
+@attribute [ComponentPin("VCC", "Vcc", 47, 75, number: 1)]
+@attribute [ComponentPin("GND", "gnd", 47, 95, number: 2)]
+@attribute [ComponentPin("SDA", "sda", 47, 115, number: 3)]
+@attribute [ComponentPin("SCL", "scl", 47, 135, number: 4)]
+@attribute [ComponentPin("ERR", "err", 47, 155, number: 5)]
+
+@attribute [ComponentProperty("vin", 12.0, typeof(double))]
+
+@code {
+    [Parameter, ValueSettingDouble("Motor power VIN (V)", 12, 0, 48)]
+    public double vin { get; set; } = 12;
+
+    private static readonly string[] HeaderLabels = ["5V", "GND", "SDA", "SCL", "ERR"];
+    private static readonly double[] MotorRows = [40, 92, 144];
+}
+
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="190" viewBox="0 0 320 190">
+    <title>Pololu Motoron M3S256 triple motor controller shield</title>
+
+    <!-- Shield PCB -->
+    <rect x="8" y="8" width="226" height="174" rx="6" fill="#1f5fa8" stroke="#123a66" stroke-width="2"/>
+    <circle cx="200" cy="20" r="4" fill="#0f2f55"/>
+    <circle cx="20" cy="170" r="4" fill="#0f2f55"/>
+
+    <!-- Logic header: 5V, GND, SDA, SCL, ERR -->
+    @for (var i = 0; i < HeaderLabels.Length; i++)
+    {
+        var y = 50 + i * 20;
+        <g>
+            <rect x="17" y="@(y - 5)" width="10" height="10" fill="#d3b46d" stroke="#8a6d2f"/>
+            <circle cx="22" cy="@y" r="2" fill="#5b4520"/>
+            <text x="32" y="@(y + 3.5)" fill="white" font-family="sans-serif" font-size="9" font-weight="bold">@HeaderLabels[i]</text>
+        </g>
+    }
+
+    <!-- Motor power terminal block -->
+    <rect x="70" y="14" width="64" height="20" rx="2" fill="#15803d" stroke="#0b4d24"/>
+    <circle cx="86" cy="24" r="5" fill="#cbd5e1" stroke="#475569"/>
+    <circle cx="118" cy="24" r="5" fill="#cbd5e1" stroke="#475569"/>
+    <text x="86" y="44" fill="white" font-family="sans-serif" font-size="8" text-anchor="middle">VIN</text>
+    <text x="118" y="44" fill="white" font-family="sans-serif" font-size="8" text-anchor="middle">GND</text>
+    <text x="102" y="54" fill="#dbeafe" font-family="sans-serif" font-size="7" text-anchor="middle">Motor power 4.5–48 V</text>
+
+    <!-- Motoron controller -->
+    <rect x="82" y="68" width="62" height="44" rx="3" fill="#111827"/>
+    <text x="113" y="87" fill="#e5e7eb" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle">Motoron</text>
+    <text x="113" y="100" fill="#9ca3af" font-family="sans-serif" font-size="8" text-anchor="middle">M3S256</text>
+
+    <!-- Status LEDs -->
+    <circle class="motoron-pwr-led" cx="92" cy="130" r="4" fill="#14361f" stroke="#0b1f12"/>
+    <text x="92" y="144" fill="white" font-family="sans-serif" font-size="7" text-anchor="middle">PWR</text>
+    <circle class="motoron-err-led" cx="134" cy="130" r="4" fill="#4b1d1d" stroke="#2a0f0f"/>
+    <text x="134" y="144" fill="white" font-family="sans-serif" font-size="7" text-anchor="middle">ERR</text>
+    <text x="113" y="166" fill="#dbeafe" font-family="sans-serif" font-size="8" text-anchor="middle">I2C address 16 (0x10)</text>
+
+    <!-- Motor outputs and motors -->
+    @for (var i = 0; i < MotorRows.Length; i++)
+    {
+        var cy = MotorRows[i];
+        var n = i + 1;
+        <g>
+            <rect x="196" y="@(cy - 14)" width="22" height="28" rx="2" fill="#15803d" stroke="#0b4d24"/>
+            <circle cx="207" cy="@(cy - 7)" r="4" fill="#cbd5e1" stroke="#475569"/>
+            <circle cx="207" cy="@(cy + 7)" r="4" fill="#cbd5e1" stroke="#475569"/>
+            <text x="190" y="@(cy - 4)" fill="white" font-family="sans-serif" font-size="7" text-anchor="end">M@(n)A</text>
+            <text x="190" y="@(cy + 10)" fill="white" font-family="sans-serif" font-size="7" text-anchor="end">M@(n)B</text>
+
+            <path d="M211 @(cy - 7) H240 V@(cy - 4) H249" stroke="#dc2626" stroke-width="1.5" fill="none"/>
+            <path d="M211 @(cy + 7) H240 V@(cy + 4) H249" stroke="#111827" stroke-width="1.5" fill="none"/>
+
+            <circle cx="262" cy="@cy" r="13" fill="#9ca3af" stroke="#4b5563" stroke-width="2"/>
+            <g class="motoron-rotor-@n" style="transform-box: fill-box; transform-origin: center;">
+                <circle cx="262" cy="@cy" r="8" fill="#6b7280"/>
+                <path d="M262 @(cy - 8) V@(cy + 8) M254 @cy H270" stroke="#e5e7eb" stroke-width="2"/>
+            </g>
+            <circle cx="262" cy="@cy" r="2" fill="#111827"/>
+            <text x="262" y="@(cy - 16)" fill="#1f2933" font-family="sans-serif" font-size="8" font-weight="bold" text-anchor="middle">Motor @n</text>
+            <text class="motoron-speed-@n" x="280" y="@(cy + 3)" fill="#1f2933" font-family="sans-serif" font-size="8">stopped</text>
+            <rect x="238" y="@(cy + 16)" width="48" height="4" rx="1" fill="#e5e7eb"/>
+            <rect class="motoron-bar-@n" x="262" y="@(cy + 16)" width="0" height="4" rx="1" fill="#22c55e"/>
+        </g>
+    }
+</svg>

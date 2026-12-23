@@ -58,6 +58,7 @@ import {A4988} from "@controllers/a4988";
 import {NEMA17} from "@controllers/nema17";
 import {NEMA23} from "@controllers/nema23";
 import {DE2120} from "@controllers/de2120";
+import {MotoronM3S256} from "@controllers/motoron";
 
 //setup the interop module for use by the C# side (Interop/AppInterop.cs)
 (<any>window).interopManager = interopManager;
@@ -122,3 +123,4 @@ import {DE2120} from "@controllers/de2120";
 (<any>window).NEMA17 = NEMA17;
 (<any>window).NEMA23 = NEMA23;
 (<any>window).DE2120 = DE2120;
+(<any>window).MotoronM3S256 = MotoronM3S256;
