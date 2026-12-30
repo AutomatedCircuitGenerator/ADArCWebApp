@@ -167,12 +167,18 @@ export class L9110Motor extends Controller {
             animation.setAttribute("to", "0 5");
             animation.setAttribute("keyTimes", "0;0.5;1");
             animation.setAttribute("values", "0 0; 0 5; 0 0");
+            animation.setAttribute("repeatCount", "indefinite");
             motorGroup.appendChild(animation);
         }
-        // Higher duty cycle = faster animation
+        // Calculate animation speed
         const speed = 1 - 0.9 * dutyCycle;
-        animation.setAttribute("dur", `${speed}s`);
-        animation.setAttribute("repeatCount", "indefinite");
+        const currentDuration = Number(
+            animation.getAttribute("dur")?.replace("s", "") ?? 0
+        );
+        // Only update when speed changes significantly
+        if (Math.abs(speed - currentDuration) >= 0.1) {
+            animation.setAttribute("dur", `${speed.toFixed(2)}s`);
+        }
     }
 
     private renderSvg() {
