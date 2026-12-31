@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using ADArCWebApp.Shared.Components;
 using ADArCWebApp.Shared.EnvironmentalSettings;
 
@@ -73,7 +73,8 @@ namespace ADArCWebApp.Shared
             { nameof(RazorA4988), 55 },
             { nameof(RazorNEMA17), 56 },
             { nameof(RazorNEMA23), 57 },
-            { nameof(RazorDE2120), 58 }
+            { nameof(RazorDE2120), 58 },
+            { nameof(RazorL9110Motor), 59}
         };
 
         /// <summary>

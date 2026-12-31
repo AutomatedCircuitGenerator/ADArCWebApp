@@ -65,7 +65,7 @@ export class L9110Motor extends Controller {
 
     private onSignalChange(state: PinState, signal: PwmSignal, timer?: Timer) {
         const period = timer?.getPwmPeriod() ?? 0;
-        console.log("PWM Period:", period, "State:", state);
+        console.log("Signal:", state === PinState.High ? "HIGH" : "LOW", "PWM Period:", period);
         // Handle normal digitalWrite() signals
         if (period <= 0) {
             signal.dutyCycle = state === PinState.High ? 1 : 0;

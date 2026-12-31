@@ -89,6 +89,7 @@ import {L9110Motor} from "@controllers/l9110motor";
 (<any>window).KY001 = KY001;
 (<any>window).RGBLED = RGBLED;
 (<any>window).DCMotorL298N = DCMotorL298N;
+(<any>window).TB6612FNG = TB6612FNG;
 (<any>window).SG90PCA9685 = PCA9685;
 (<any>window).HX711 = HX711;
 (<any>window)._28BYJ48ULN2003 = _28BYJ48ULN2003;
