@@ -12,7 +12,19 @@
 import {TimerMode} from "@lib/avr8js/peripherals/timer";
 import {SPIByteTransferCallback} from "@lib/avr8js/peripherals/spi";
 import {I2CController} from "@lib/i2c-bus";
-import {Analog, ByteTransmitListener, ClockEvent, CPU, Digital, PinListener, SPI, Timer, TWI, USART} from "../board";
+import {
+    Analog,
+    ByteTransmitListener,
+    ClockEvent,
+    CPU,
+    Digital,
+    PinListener,
+    PwmChannel,
+    SPI,
+    Timer,
+    TWI,
+    USART
+} from "../board";
 
 export const MHZ = 16e6;
 
@@ -83,6 +95,21 @@ export class ArduinoTimer implements Timer {
             period = (2 * (timer.TOP + 1) * timer.getDivider());
         }
         return period;
+    }
+
+    getPwmPeriodForChannel(channel: PwmChannel): number {
+        const enabled = this.timer.isPwmOutputEnabled(channel);
+        console.log(
+            "PWM Channel:", channel,
+            "Enabled:", enabled,
+            "Timer Mode:", this.timer.getTimerMode()
+        );
+        
+        if (!this.timer.isPwmOutputEnabled(channel)) {
+            return 0;
+        }
+
+        return this.getPwmPeriod();
     }
 }
 

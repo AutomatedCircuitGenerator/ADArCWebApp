@@ -16,6 +16,8 @@ export interface Board {
     pins: Interfaces[];
 }
 
+export type PwmChannel = 'A' | 'B' | 'C';
+
 export type Interfaces = {
     digital?: Digital,
     analog?: Analog,
@@ -23,6 +25,7 @@ export type Interfaces = {
     spi?: SPI,
     twi?: TWI,
     timer?: Timer,
+    pwmChannel?: PwmChannel,
 }
 
 export interface BoardConstructor {
@@ -43,6 +46,7 @@ export interface CPU {
 export interface Timer {
     // Returns the number of cycles per pwm period. Value of 0 indicates a pwm mode that hasnt been implimented yet
     getPwmPeriod(): number;
+    getPwmPeriodForChannel(channel: PwmChannel): number;
 }
 
 export interface Digital {

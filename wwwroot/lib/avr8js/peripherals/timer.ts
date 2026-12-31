@@ -494,6 +494,34 @@ export class AVRTimer {
         return this.timerMode;
     }
 
+    isPwmOutputEnabled(channel: 'A' | 'B' | 'C'): boolean {
+        const pwmMode =
+            this.timerMode === TimerMode.FastPWM ||
+            this.timerMode === TimerMode.PWMPhaseCorrect ||
+            this.timerMode === TimerMode.PWMPhaseFrequencyCorrect;
+        if (!pwmMode) {
+            return false;
+        }
+        let comp;
+        switch (channel) {
+            case 'A':
+                comp = this.compA;
+                break;
+
+            case 'B':
+                comp = this.compB;
+                break;
+
+            case 'C':
+                if (!this.hasOCRC) {
+                    return false;
+                }
+                comp = this.compC;
+                break;
+        }
+        return comp === 2 || comp === 3;
+    }
+    
     get ocrMask(): 255 | 511 | 1023 | 65535 {
         switch (this.topValue) {
             case TopOCRA:

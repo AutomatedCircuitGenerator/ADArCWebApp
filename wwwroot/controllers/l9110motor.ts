@@ -1,6 +1,6 @@
 import { Controller } from "@controllers/controller";
 import { PinState } from "@lib/avr8js";
-import { Timer } from "../boards/board";
+import { PwmChannel, Timer } from "../boards/board";
 import { AVRRunner } from "@lib/execute";
 
 enum MotorDirection {
@@ -39,10 +39,10 @@ export class L9110Motor extends Controller {
         this.b1aSignal = this.createPwmSignal();
         this.b1bSignal = this.createPwmSignal();
 
-        this.pins["a-1a"][0].digital.addListener((state) => this.onSignalChange(state, this.a1aSignal, this.pins["a-1a"][0].timer));
-        this.pins["a-1b"][0].digital.addListener((state) => this.onSignalChange(state, this.a1bSignal, this.pins["a-1b"][0].timer));
-        this.pins["b-1a"][0].digital.addListener((state) => this.onSignalChange(state, this.b1aSignal, this.pins["b-1a"][0].timer));
-        this.pins["b-1b"][0].digital.addListener((state) => this.onSignalChange(state, this.b1bSignal, this.pins["b-1b"][0].timer));
+        this.pins["a-1a"][0].digital.addListener((state) => this.onSignalChange(state, this.a1aSignal, this.pins["a-1a"][0].timer, this.pins["a-1a"][0].pwmChannel));
+        this.pins["a-1b"][0].digital.addListener((state) => this.onSignalChange(state, this.a1bSignal, this.pins["a-1b"][0].timer, this.pins["a-1b"][0].pwmChannel));
+        this.pins["b-1a"][0].digital.addListener((state) => this.onSignalChange(state, this.b1aSignal, this.pins["b-1a"][0].timer, this.pins["b-1a"][0].pwmChannel));
+        this.pins["b-1b"][0].digital.addListener((state) => this.onSignalChange(state, this.b1bSignal, this.pins["b-1b"][0].timer, this.pins["b-1b"][0].pwmChannel));
     }
 
     cleanup() {
@@ -63,9 +63,14 @@ export class L9110Motor extends Controller {
         };
     }
 
-    private onSignalChange(state: PinState, signal: PwmSignal, timer?: Timer) {
-        const period = timer?.getPwmPeriod() ?? 0;
-        console.log("Signal:", state === PinState.High ? "HIGH" : "LOW", "PWM Period:", period);
+    private onSignalChange(state: PinState, signal: PwmSignal, timer?: Timer, pwmChannel?: PwmChannel) {
+        const period = timer && pwmChannel ? timer.getPwmPeriodForChannel(pwmChannel) : 0;
+        console.log(
+            "onSignalChange called:",
+            state,
+            "Channel:",
+            pwmChannel
+        );
         // Handle normal digitalWrite() signals
         if (period <= 0) {
             signal.dutyCycle = state === PinState.High ? 1 : 0;
@@ -172,13 +177,9 @@ export class L9110Motor extends Controller {
         }
         // Calculate animation speed
         const speed = 1 - 0.9 * dutyCycle;
-        const currentDuration = Number(
-            animation.getAttribute("dur")?.replace("s", "") ?? 0
-        );
+        const currentDuration = Number(animation.getAttribute("dur")?.replace("s", "") ?? 0);
         // Only update when speed changes significantly
-        if (Math.abs(speed - currentDuration) >= 0.1) {
-            animation.setAttribute("dur", `${speed.toFixed(2)}s`);
-        }
+        animation.setAttribute("dur", `${speed.toFixed(2)}s`);
     }
 
     private renderSvg() {
